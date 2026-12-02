@@ -43,7 +43,8 @@ export default function POSProductSection({
                     <span className="search-result-item__name">{p.nombre}</span>
                   </div>
                   <span className="search-result-item__sub">
-                    {p.sku} — Stock: {p.stock}
+                    {p.sku} — Stock: {p.stock_efectivo ?? p.stock}
+                    {p.stock_efectivo > p.stock && ` (${p.stock} sueltos + cajas)`}
                   </span>
                 </div>
                 <div style={{ textAlign: 'right' }}>

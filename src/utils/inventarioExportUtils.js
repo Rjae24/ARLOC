@@ -71,3 +71,4 @@ export function exportarInventarioAExcel({ productos = [], tasaActual = null }) 
     toast.error('Ocurrió un error al generar el archivo Excel');
   }
 }
+

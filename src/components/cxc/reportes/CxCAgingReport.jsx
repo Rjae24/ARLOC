@@ -3,31 +3,31 @@ import { formatUSD, formatBs, formatFecha } from '../../../utils/formatters';
 import { HiOutlineClock, HiOutlineFunnel, HiOutlineMagnifyingGlass } from 'react-icons/hi2';
 import Pagination from '../../common/Pagination';
 
+const AGING_BUCKETS = [
+  { id: 'b1', label: '0 – 7 días', desc: 'Recientes / Al día', min: 0, max: 7, color: '#10B981', bg: 'rgba(16, 185, 129, 0.1)' },
+  { id: 'b2', label: '8 – 15 días', desc: 'En período de gracia', min: 8, max: 15, color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.1)' },
+  { id: 'b3', label: '16 – 30 días', desc: 'Vencidas recientes', min: 16, max: 30, color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.1)' },
+  { id: 'b4', label: '31 – 60 días', desc: 'Mora media', min: 31, max: 60, color: '#F97316', bg: 'rgba(249, 115, 22, 0.1)' },
+  { id: 'b5', label: 'Más de 60 días', desc: 'Mora crítica / Alto riesgo', min: 61, max: 99999, color: '#EF4444', bg: 'rgba(239, 68, 68, 0.1)' },
+];
+
 export default function CxCAgingReport({ cuentas = [], tasaValor = 0, config = {} }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [filtroBucket, setFiltroBucket] = useState('todos');
   const [busqueda, setBusqueda] = useState('');
   const pageSize = 15;
 
-  const buckets = [
-    { id: 'b1', label: '0 – 7 días', desc: 'Recientes / Al día', min: 0, max: 7, color: '#10B981', bg: 'rgba(16, 185, 129, 0.1)' },
-    { id: 'b2', label: '8 – 15 días', desc: 'En período de gracia', min: 8, max: 15, color: '#3B82F6', bg: 'rgba(59, 130, 246, 0.1)' },
-    { id: 'b3', label: '16 – 30 días', desc: 'Vencidas recientes', min: 16, max: 30, color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.1)' },
-    { id: 'b4', label: '31 – 60 días', desc: 'Mora media', min: 31, max: 60, color: '#F97316', bg: 'rgba(249, 115, 22, 0.1)' },
-    { id: 'b5', label: 'Más de 60 días', desc: 'Mora crítica / Alto riesgo', min: 61, max: 99999, color: '#EF4444', bg: 'rgba(239, 68, 68, 0.1)' },
-  ];
-
   const pendientes = useMemo(() => cuentas.filter((c) => c.saldoTotalUSD > 0), [cuentas]);
   const totalPendienteUSD = pendientes.reduce((acc, c) => acc + c.saldoTotalUSD, 0) || 1;
 
   const bucketStats = useMemo(() => {
-    return buckets.map((b) => {
+    return AGING_BUCKETS.map((b) => {
       const items = pendientes.filter((c) => c.diasTranscurridos >= b.min && c.diasTranscurridos <= b.max);
       const totalUSD = items.reduce((acc, c) => acc + c.saldoTotalUSD, 0);
       const porcentaje = totalPendienteUSD > 0 ? (totalUSD / totalPendienteUSD) * 100 : 0;
       return { ...b, items, totalUSD, porcentaje };
     });
-  }, [buckets, pendientes, totalPendienteUSD]);
+  }, [pendientes, totalPendienteUSD]);
 
   // Filtrado
   const cuentasFiltradas = useMemo(() => {
@@ -41,7 +41,7 @@ export default function CxCAgingReport({ cuentas = [], tasaValor = 0, config = {
 
       let matchBucket = true;
       if (filtroBucket !== 'todos') {
-        const b = buckets.find((item) => item.id === filtroBucket);
+        const b = AGING_BUCKETS.find((item) => item.id === filtroBucket);
         if (b) {
           matchBucket = c.diasTranscurridos >= b.min && c.diasTranscurridos <= b.max;
         }
@@ -49,7 +49,7 @@ export default function CxCAgingReport({ cuentas = [], tasaValor = 0, config = {
 
       return matchSearch && matchBucket;
     }).sort((a, b) => b.diasTranscurridos - a.diasTranscurridos);
-  }, [pendientes, busqueda, filtroBucket, buckets]);
+  }, [pendientes, busqueda, filtroBucket]);
 
   useEffect(() => {
     setCurrentPage(1);

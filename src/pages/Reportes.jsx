@@ -78,6 +78,7 @@ export default function Reportes() {
 
   useEffect(() => {
     loadReportes();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fechaDesde, fechaHasta]);
 
   async function loadReportes() {

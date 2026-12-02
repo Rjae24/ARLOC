@@ -1,14 +1,16 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { formatUSD, formatBs, formatFecha } from '../utils/formatters';
+import { useAuth } from '../contexts/AuthContext';
+import { registrarMovimientoInventario } from '../services/kardexService';
+import { formatUSD, formatBs } from '../utils/formatters';
 import { parseProductoMeta } from '../utils/productoMetaUtils';
 import { exportarInventarioAExcel } from '../utils/inventarioExportUtils';
 import toast from 'react-hot-toast';
 import Pagination from '../components/common/Pagination';
 import {
   HiOutlinePlus, HiOutlinePencilSquare, HiOutlineTrash,
-  HiOutlineMagnifyingGlass, HiOutlineFunnel, HiOutlineTag, HiOutlineDocumentChartBar,
+  HiOutlineMagnifyingGlass, HiOutlineTag, HiOutlineDocumentChartBar,
   HiOutlineCube, HiOutlineArrowDownTray,
 } from 'react-icons/hi2';
 import ConfirmModal from '../components/common/ConfirmModal';
@@ -17,6 +19,7 @@ import ModalProductoForm from '../components/inventario/ModalProductoForm';
 import ModalDesincorporarEmpaque from '../components/inventario/ModalDesincorporarEmpaque';
 
 export default function Inventario() {
+  const { profile } = useAuth();
   const [productos, setProductos] = useState([]);
   const [categorias, setCategorias] = useState([]);
   const [tasaActual, setTasaActual] = useState(null);
@@ -33,7 +36,7 @@ export default function Inventario() {
   const [editando, setEditando] = useState(null);
   const [catEditando, setCatEditando] = useState(null);
   const [form, setForm] = useState({
-    sku: '', nombre: '', descripcion: '', precio_usd: '', stock: '', stock_minimo: '5', categoria_id: '', activo: true
+    sku: '', nombre: '', descripcion: '', costo_usd: '', precio_usd: '', stock: '', stock_minimo: '5', categoria_id: '', activo: true
   });
   const [catForm, setCatForm] = useState({ nombre: '', descripcion: '' });
   const [prodToDelete, setProdToDelete] = useState(null);
@@ -72,6 +75,7 @@ export default function Inventario() {
       sku: source.sku.trim().toUpperCase(),
       nombre: source.nombre.trim(),
       descripcion: source.descripcion?.trim() || null,
+      costo_usd: Math.max(0, parseFloat(source.costo_usd) || 0),
       precio_usd: Math.max(0, parseFloat(source.precio_usd) || 0),
       stock: Math.max(0, stockParsed),
       stock_minimo: Math.max(0, parseFloat(source.stock_minimo) || 5),
@@ -83,10 +87,34 @@ export default function Inventario() {
       if (editando) {
         const { error } = await supabase.from('productos').update(payload).eq('id', editando.id);
         if (error) throw error;
+        const stockAnterior = Number(editando.stock || 0);
+        const stockNuevo = Number(payload.stock || 0);
+        if (stockNuevo !== stockAnterior) {
+          await registrarMovimientoInventario({
+            productoId: editando.id,
+            tipo: 'ajuste',
+            cantidad: parseFloat((stockNuevo - stockAnterior).toFixed(3)),
+            stockAnterior,
+            stockNuevo,
+            referencia: 'Ajuste manual en Inventario',
+            usuarioId: profile?.id || null,
+          });
+        }
         toast.success('Producto actualizado correctamente');
       } else {
-        const { error } = await supabase.from('productos').insert(payload);
+        const { data: nuevoProd, error } = await supabase.from('productos').insert(payload).select().single();
         if (error) throw error;
+        if (nuevoProd && Number(payload.stock || 0) > 0) {
+          await registrarMovimientoInventario({
+            productoId: nuevoProd.id,
+            tipo: 'ajuste',
+            cantidad: Number(payload.stock),
+            stockAnterior: 0,
+            stockNuevo: Number(payload.stock),
+            referencia: 'Stock inicial al crear producto',
+            usuarioId: profile?.id || null,
+          });
+        }
         toast.success('Producto creado correctamente');
       }
       setShowModal(false);
@@ -172,6 +200,7 @@ export default function Inventario() {
     setEditando(producto);
     setForm({
       sku: producto.sku, nombre: producto.nombre, descripcion: producto.descripcion || '',
+      costo_usd: (producto.costo_usd ?? 0).toString(),
       precio_usd: producto.precio_usd.toString(), stock: producto.stock.toString(),
       stock_minimo: producto.stock_minimo.toString(), categoria_id: producto.categoria_id || '',
       activo: producto.activo,
@@ -181,7 +210,7 @@ export default function Inventario() {
 
   function resetForm() {
     setForm({
-      sku: '', nombre: '', descripcion: '', precio_usd: '', stock: '', stock_minimo: '5',
+      sku: '', nombre: '', descripcion: '', costo_usd: '', precio_usd: '', stock: '', stock_minimo: '5',
       categoria_id: '', activo: true
     });
   }

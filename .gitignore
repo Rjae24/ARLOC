@@ -25,3 +25,4 @@ dist-ssr
 *.sql
 !supabase/schema_produccion_limpio.sql
 scratch/
+graphify-out/

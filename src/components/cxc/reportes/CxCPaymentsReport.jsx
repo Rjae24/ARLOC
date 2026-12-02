@@ -1,9 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { formatUSD, formatBs, formatFecha } from '../../../utils/formatters';
-import { HiOutlineBanknotes, HiOutlineFunnel, HiOutlineCalendar } from 'react-icons/hi2';
+import { HiOutlineBanknotes } from 'react-icons/hi2';
 import Pagination from '../../common/Pagination';
 
-export default function CxCPaymentsReport({ abonosHistorico = [], tasaValor = 0 }) {
+export default function CxCPaymentsReport({ abonosHistorico = [], tasaValor: _tasaValor = 0 }) {
   const [metodoFiltro, setMetodoFiltro] = useState('todos');
   const [busqueda, setBusqueda] = useState('');
   const [currentPage, setCurrentPage] = useState(1);

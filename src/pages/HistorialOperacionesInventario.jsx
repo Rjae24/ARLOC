@@ -1,14 +1,10 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabase';
 import { formatFecha } from '../utils/formatters';
 import { fetchMovimientosInventario } from '../services/kardexService';
 import Pagination from '../components/common/Pagination';
 import {
   HiOutlineClipboardDocumentList,
   HiOutlineMagnifyingGlass,
-  HiOutlineCube,
-  HiOutlineArrowDownRight,
-  HiOutlineArrowUpRight,
   HiOutlineArrowPath,
 } from 'react-icons/hi2';
 
@@ -95,6 +91,7 @@ export default function HistorialOperacionesInventario() {
           <option value="apertura_empaque">📦 Aperturas de Empaque</option>
           <option value="venta">🛒 Salidas por Venta</option>
           <option value="compra">📥 Entradas por Compra</option>
+          <option value="ajuste">⚙️ Ajustes / Anulaciones / Stock Inicial</option>
         </select>
       </div>
 

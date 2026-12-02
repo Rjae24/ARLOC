@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  HiOutlineCreditCard,
   HiOutlineBanknotes,
   HiOutlineClock,
   HiOutlineExclamationTriangle,

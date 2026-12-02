@@ -8,11 +8,9 @@ const PROV_META_END = '__END_PROV__';
 
 export function parseProveedorProductos(proveedor) {
   if (!proveedor) return [];
-  // Si en la base de datos existiera directamente la columna
-  if (Array.isArray(proveedor.productos_ids)) {
+  if (Array.isArray(proveedor.productos_ids) && proveedor.productos_ids.length > 0) {
     return proveedor.productos_ids;
   }
-  // Si viene en direccion
   const str = proveedor.direccion || '';
   if (str.includes(PROV_META_TAG)) {
     try {

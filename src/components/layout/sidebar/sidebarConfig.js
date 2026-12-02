@@ -18,7 +18,7 @@ import {
 export const adminNavigationGroups = [
   {
     id: 'dashboard',
-    label: 'Dashboard',
+    label: 'Resumen',
     icon: HiOutlineHome,
     to: '/dashboard',
   },
@@ -28,6 +28,7 @@ export const adminNavigationGroups = [
     icon: HiOutlineShoppingCart,
     items: [
       { to: '/pos', label: 'Punto de Venta (Caja)' },
+      { to: '/cierre-caja', label: 'Cierre y Arqueo de Caja' },
       { to: '/historial', label: 'Historial de Ventas' },
       { to: '/inventario/operaciones', label: 'Historial de Operaciones' },
       { to: '/clientes', label: 'Directorio de Clientes' },
@@ -72,7 +73,7 @@ export const adminNavigationGroups = [
 export const vendedorNavigationGroups = [
   {
     id: 'dashboard',
-    label: 'Mi Turno',
+    label: 'Resumen',
     icon: HiOutlineHome,
     to: '/dashboard',
   },
@@ -82,6 +83,7 @@ export const vendedorNavigationGroups = [
     icon: HiOutlineBuildingStorefront,
     items: [
       { to: '/pos', label: 'Caja / Cobrar' },
+      { to: '/cierre-caja', label: 'Cierre de Mi Turno' },
       { to: '/clientes', label: 'Clientes' },
       { to: '/cuentas-por-cobrar', label: 'Fiados Pendientes' },
     ],

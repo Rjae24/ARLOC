@@ -7,7 +7,6 @@ import {
   HiOutlineChevronUp,
   HiOutlineShoppingBag,
   HiOutlineClock,
-  HiOutlineCreditCard,
 } from 'react-icons/hi2';
 
 export default function ReporteVentasDetalladas({ ventas = [] }) {
@@ -31,7 +30,6 @@ export default function ReporteVentasDetalladas({ ventas = [] }) {
     });
   });
 
-  const totalPages = Math.ceil(ventasFiltradas.length / pageSize);
   const pagedVentas = ventasFiltradas.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   function toggleRow(id) {

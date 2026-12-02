@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../contexts/AuthContext';
+import { registrarMovimientoInventario } from '../../services/kardexService';
 import { parseProductoMeta } from '../../utils/productoMetaUtils';
 import toast from 'react-hot-toast';
 import { HiOutlineCube, HiOutlineArrowRight } from 'react-icons/hi2';
 
 export default function ModalDesincorporarEmpaque({ producto, productos = [], onClose, onSuccess }) {
+  const { profile } = useAuth();
   const [cantidadEmpaques, setCantidadEmpaques] = useState(1);
   const [loading, setLoading] = useState(false);
 
@@ -56,6 +59,29 @@ export default function ModalDesincorporarEmpaque({ producto, productos = [], on
 
       if (resPadre.error) throw resPadre.error;
       if (resDetallado.error) throw resDetallado.error;
+
+      await Promise.all([
+        registrarMovimientoInventario({
+          productoId: empaquePadre.id,
+          tipo: 'apertura_empaque',
+          cantidad: -cantidadEmpaques,
+          stockAnterior: stockPadre,
+          stockNuevo: nuevoStockPadre,
+          referencia: `Apertura manual (-${cantidadEmpaques} para ${producto.nombre})`,
+          usuarioId: profile?.id || null,
+          detalles: { producto_detallado_id: producto.id, unidades_generadas: unidadesASumar },
+        }),
+        registrarMovimientoInventario({
+          productoId: producto.id,
+          tipo: 'apertura_empaque',
+          cantidad: unidadesASumar,
+          stockAnterior: Number(producto.stock || 0),
+          stockNuevo: nuevoStockDetallado,
+          referencia: `Apertura manual (+${unidadesASumar} desde ${empaquePadre.nombre})`,
+          usuarioId: profile?.id || null,
+          detalles: { empaques_abiertos: cantidadEmpaques, padre_id: empaquePadre.id },
+        }),
+      ]);
 
       toast.success(`¡Se abrió ${cantidadEmpaques} empaque(s)! +${unidadesASumar} unidades de ${producto.nombre}`);
       onSuccess();

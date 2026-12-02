@@ -25,7 +25,7 @@ export default function CxCAbonoModal({
   const saldoActualUSD = cuenta.saldoTotalUSD;
   const saldoActualBs = tasaValor > 0 ? saldoActualUSD * tasaValor : 0;
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const monto = parseFloat(form.monto_usd);
     if (isNaN(monto) || monto <= 0) {
@@ -52,7 +52,7 @@ export default function CxCAbonoModal({
         tasa: tasaValor,
       }).catch((e) => console.error('Error al contabilizar abono en tiempo real:', e));
 
-      onRegistrarAbono(cuenta.id, {
+      await onRegistrarAbono(cuenta.id, {
         monto_usd: monto,
         monto_bs: montoBs,
         metodo: form.metodo,

@@ -19,7 +19,7 @@ import {
 export default function Configuracion() {
   const { theme, setTheme } = useTheme();
   const [config, setConfig] = useState(() => getEmpresaConfig());
-  const [loading, setLoading] = useState(true);
+  const [_loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {

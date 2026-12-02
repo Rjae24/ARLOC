@@ -86,6 +86,7 @@ export default function ModalProductoForm({
 
     onSubmit(e, {
       ...form,
+      costo_usd: form.costo_usd,
       unidad_medida: unidad,
       es_detallado: esDetallado,
       es_combo_detallado: esComboDetallado,
@@ -260,6 +261,18 @@ export default function ModalProductoForm({
 
           <div className="form-row">
             <div className="form-group">
+              <label>Costo de Compra (USD)</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={form.costo_usd ?? ''}
+                onChange={e => setForm({ ...form, costo_usd: e.target.value })}
+                placeholder="0.00"
+                style={{ minHeight: '44px', fontSize: '16px' }}
+              />
+            </div>
+            <div className="form-group">
               <label>Precio de Venta (USD)</label>
               <input
                 type="number"
@@ -269,9 +282,67 @@ export default function ModalProductoForm({
                 onChange={e => setForm({ ...form, precio_usd: e.target.value })}
                 placeholder="0.00"
                 required
-                style={{ minHeight: '44px' }}
+                style={{ minHeight: '44px', fontSize: '16px' }}
               />
             </div>
+          </div>
+
+          {Number(form.costo_usd || 0) > 0 && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.5rem',
+                padding: '0.55rem 0.75rem',
+                borderRadius: '8px',
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--border)',
+                fontSize: '0.8rem',
+              }}
+            >
+              <span>
+                Margen actual:{' '}
+                <strong
+                  style={{
+                    color:
+                      Number(form.precio_usd || 0) <= Number(form.costo_usd || 0)
+                        ? '#EF4444'
+                        : '#10B981',
+                  }}
+                >
+                  {(
+                    ((Number(form.precio_usd || 0) - Number(form.costo_usd || 0)) /
+                      Number(form.costo_usd || 1)) *
+                    100
+                  ).toFixed(1)}
+                  %
+                </strong>{' '}
+                (Ganancia: ${(Number(form.precio_usd || 0) - Number(form.costo_usd || 0)).toFixed(2)})
+              </span>
+              <div style={{ display: 'flex', gap: '0.3rem' }}>
+                {[25, 30, 40].map((pct) => (
+                  <button
+                    key={pct}
+                    type="button"
+                    className="btn btn--ghost btn--xs"
+                    onClick={() =>
+                      setForm({
+                        ...form,
+                        precio_usd: (Number(form.costo_usd) * (1 + pct / 100)).toFixed(2),
+                      })
+                    }
+                    style={{ minHeight: '34px', fontSize: '0.75rem' }}
+                  >
+                    +{pct}%
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="form-row">
             <div className="form-group">
               <label>{tipoProducto === 'peso' ? 'Stock Actual (Kg)' : 'Stock Actual (Unidades)'}</label>
               <input

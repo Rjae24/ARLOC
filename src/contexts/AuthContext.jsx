@@ -7,7 +7,6 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
-  const fetchingRef = useRef(false);
   const initializedRef = useRef(false);
 
   const fetchProfile = useCallback(async (userId) => {
@@ -21,6 +20,11 @@ export function AuthProvider({ children }) {
       if (error) {
         console.warn('Profile fetch warning:', error.message);
         setProfile(null);
+      } else if (data && data.activo === false) {
+        await supabase.auth.signOut();
+        setUser(null);
+        setProfile(null);
+        return null;
       } else {
         setProfile(data);
       }

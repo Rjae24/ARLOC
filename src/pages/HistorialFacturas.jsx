@@ -6,7 +6,7 @@ import TicketFactura from '../components/print/TicketFactura';
 import Pagination from '../components/common/Pagination';
 import {
   HiOutlineMagnifyingGlass, HiOutlinePrinter, HiOutlineEye,
-  HiOutlineXCircle, HiOutlineFunnel,
+  HiOutlineXCircle,
 } from 'react-icons/hi2';
 
 import ConfirmModal from '../components/common/ConfirmModal';

@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import {
   getCxCConfig,
+  fetchCxCConfigFromDB,
   getAbonosCxC,
+  fetchAbonosCxCFromDB,
   extraerCreditoFactura,
   calcularDiasTranscurridos,
   calcularMoraYSaldo,
@@ -18,7 +20,6 @@ import CxCCreditsReport from '../components/cxc/reportes/CxCCreditsReport';
 import { exportarCxCExcel } from '../components/cxc/reportes/cxcReportExport';
 
 import {
-  HiOutlineCreditCard,
   HiOutlineArrowLeft,
   HiOutlineArrowDownTray,
   HiOutlineArrowPath,
@@ -87,17 +88,22 @@ export default function ReportesCxC() {
         }
       }
 
-      const { data: tasaData } = await supabase
-        .from('tasas_cambio')
-        .select('*')
-        .order('fecha_registro', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      const idsFacturas = facturasTotales.map((f) => f.id);
+      const [tasaRes, cfgRes, abonosRes] = await Promise.all([
+        supabase
+          .from('tasas_cambio')
+          .select('*')
+          .order('fecha_registro', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        fetchCxCConfigFromDB(),
+        fetchAbonosCxCFromDB(idsFacturas),
+      ]);
 
       setFacturas(facturasTotales);
-      if (tasaData) setTasaHoy(tasaData);
-      setConfig(getCxCConfig());
-      setAbonosMap(getAbonosCxC());
+      if (tasaRes.data) setTasaHoy(tasaRes.data);
+      if (cfgRes) setConfig(cfgRes);
+      if (abonosRes) setAbonosMap(abonosRes);
     } catch (e) {
       console.error('Error cargando datos para reportes de CxC:', e);
     } finally {

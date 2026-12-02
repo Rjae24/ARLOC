@@ -9,7 +9,6 @@ import {
   HiOutlinePlus,
   HiOutlineCurrencyDollar,
   HiOutlineArrowPath,
-  HiOutlineCheckBadge,
   HiOutlineGlobeAlt,
 } from 'react-icons/hi2';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';

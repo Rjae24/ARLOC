@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { HiChevronDown, HiChevronRight } from 'react-icons/hi2';
 
@@ -6,22 +6,23 @@ export default function SidebarGroup({ group, collapsed, onNavigate }) {
   const location = useLocation();
   const Icon = group.icon;
 
-  // Es un enlace directo si define 'to' o si no tiene múltiples items
   const isDirect = Boolean(group.to);
   const directPath = group.to;
 
-  // Determinar si alguna ruta hija de este grupo está activa (para grupos con sub-items)
   const isAnyChildActive = !isDirect && group.items?.some(
     (item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
   );
 
-  // Determinar si la ruta directa está activa
   const isDirectActive = isDirect && (
     location.pathname === directPath || (directPath !== '/dashboard' && location.pathname.startsWith(`${directPath}/`))
   );
 
   const [isOpen, setIsOpen] = useState(isAnyChildActive);
-  const [isHoveredFlyout, setIsHoveredFlyout] = useState(false);
+  const [isFlyoutOpen, setIsFlyoutOpen] = useState(false);
+  const [isFlyoutPinned, setIsFlyoutPinned] = useState(false);
+
+  const groupRef = useRef(null);
+  const leaveTimeoutRef = useRef(null);
 
   useEffect(() => {
     if (isAnyChildActive) {
@@ -29,10 +30,47 @@ export default function SidebarGroup({ group, collapsed, onNavigate }) {
     }
   }, [location.pathname, isAnyChildActive]);
 
-  /* ============================================================
-     CASO 1: ENLACE DIRECTO (Un solo módulo: Dashboard, Inventario)
-     No despliega acordeón ni ramas secundarias.
-     ============================================================ */
+  useEffect(() => {
+    setIsFlyoutOpen(false);
+    setIsFlyoutPinned(false);
+  }, [location.pathname, collapsed]);
+
+  useEffect(() => {
+    if (!collapsed || !isFlyoutOpen) return;
+
+    function handleClickOutside(e) {
+      if (groupRef.current && !groupRef.current.contains(e.target)) {
+        setIsFlyoutOpen(false);
+        setIsFlyoutPinned(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [collapsed, isFlyoutOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (leaveTimeoutRef.current) clearTimeout(leaveTimeoutRef.current);
+    };
+  }, []);
+
+  function handleMouseEnter() {
+    if (!collapsed) return;
+    if (leaveTimeoutRef.current) {
+      clearTimeout(leaveTimeoutRef.current);
+      leaveTimeoutRef.current = null;
+    }
+    setIsFlyoutOpen(true);
+  }
+
+  function handleMouseLeave() {
+    if (!collapsed || isFlyoutPinned) return;
+    leaveTimeoutRef.current = setTimeout(() => {
+      setIsFlyoutOpen(false);
+    }, 150);
+  }
+
   if (isDirect) {
     return (
       <div
@@ -57,19 +95,15 @@ export default function SidebarGroup({ group, collapsed, onNavigate }) {
     );
   }
 
-  /* ============================================================
-     CASO 2: GRUPO RAMIFICADO (Departamentos con múltiples funciones)
-     Despliega árbol con ramas curvas o flyout flotante.
-     ============================================================ */
   return (
     <div
+      ref={groupRef}
       className={`sidebar-group ${isAnyChildActive ? 'sidebar-group--active' : ''} ${
         collapsed ? 'sidebar-group--collapsed' : ''
       }`}
-      onMouseEnter={() => collapsed && setIsHoveredFlyout(true)}
-      onMouseLeave={() => collapsed && setIsHoveredFlyout(false)}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
     >
-      {/* Botón Cabecera del Departamento */}
       <button
         type="button"
         className={`sidebar-group__btn ${isOpen && !collapsed ? 'sidebar-group__btn--open' : ''} ${
@@ -79,10 +113,12 @@ export default function SidebarGroup({ group, collapsed, onNavigate }) {
           if (!collapsed) {
             setIsOpen(!isOpen);
           } else {
-            setIsHoveredFlyout(!isHoveredFlyout);
+            const next = !isFlyoutOpen || !isFlyoutPinned;
+            setIsFlyoutOpen(next);
+            setIsFlyoutPinned(next);
           }
         }}
-        aria-expanded={isOpen}
+        aria-expanded={collapsed ? isFlyoutOpen : isOpen}
         title={group.label}
       >
         <span className="sidebar-group__icon-box">
@@ -99,7 +135,6 @@ export default function SidebarGroup({ group, collapsed, onNavigate }) {
         )}
       </button>
 
-      {/* Árbol ramificado expandido */}
       {!collapsed && isOpen && (
         <div className="sidebar-tree">
           <div className="sidebar-tree__branch">
@@ -125,8 +160,7 @@ export default function SidebarGroup({ group, collapsed, onNavigate }) {
         </div>
       )}
 
-      {/* Menú flotante (Flyout en modo contraído) */}
-      {collapsed && isHoveredFlyout && (
+      {collapsed && isFlyoutOpen && (
         <div className="sidebar-flyout">
           <div className="sidebar-flyout__header">
             <span className="sidebar-flyout__title">{group.label}</span>
@@ -139,7 +173,8 @@ export default function SidebarGroup({ group, collapsed, onNavigate }) {
                   <NavLink
                     to={item.to}
                     onClick={() => {
-                      setIsHoveredFlyout(false);
+                      setIsFlyoutOpen(false);
+                      setIsFlyoutPinned(false);
                       onNavigate?.();
                     }}
                     className={({ isActive }) =>

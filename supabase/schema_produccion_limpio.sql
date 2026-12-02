@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS public.proveedores (
     email VARCHAR(100),
     direccion TEXT,
     contacto_nombre VARCHAR(100),
+    productos_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
     activo BOOLEAN DEFAULT true,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -42,6 +43,7 @@ CREATE TABLE IF NOT EXISTS public.productos (
     nombre VARCHAR(200) NOT NULL,
     descripcion TEXT,
     precio_usd NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    costo_usd NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
     stock INT NOT NULL DEFAULT 0 CONSTRAINT productos_stock_check CHECK (stock >= 0),
     stock_minimo INT NOT NULL DEFAULT 5,
     categoria_id UUID REFERENCES public.categorias(id) ON DELETE SET NULL,
@@ -127,6 +129,7 @@ CREATE TABLE IF NOT EXISTS public.detalles_orden_compra (
     producto_id UUID REFERENCES public.productos(id) ON DELETE SET NULL,
     cantidad INT NOT NULL DEFAULT 1,
     precio_unitario_usd NUMERIC(14, 2) NOT NULL,
+    nuevo_precio_venta_usd NUMERIC(14, 2),
     subtotal NUMERIC(14, 2) NOT NULL
 );
 
@@ -212,12 +215,15 @@ $$;
 CREATE OR REPLACE FUNCTION public.fn_descontar_stock_venta()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
 AS $$
 BEGIN
     IF NEW.producto_id IS NOT NULL THEN
         UPDATE public.productos
-        SET stock = stock - NEW.cantidad
-        WHERE id = NEW.producto_id;
+        SET stock = GREATEST(0, stock - NEW.cantidad)
+        WHERE id = NEW.producto_id
+          AND COALESCE(descripcion, '') NOT LIKE '%"esComboDetallado":true%';
     END IF;
     RETURN NEW;
 END;
@@ -310,4 +316,137 @@ CREATE POLICY "asientos_insert_auth" ON public.asientos_contables FOR INSERT TO 
 CREATE POLICY "lineas_select_auth" ON public.lineas_asiento FOR SELECT TO authenticated USING (true);
 CREATE POLICY "lineas_insert_auth" ON public.lineas_asiento FOR INSERT TO authenticated WITH CHECK (auth.uid() IS NOT NULL);
 -- INMUTABILIDAD CONTABLE: SIN POLÍTICA DELETE EN ASIENTOS NI LÍNEAS
+
+-- ==============================================================================
+-- MÓDULOS ADICIONALES: KÁRDEX, CONFIGURACIÓN EMPRESA, CXC Y CIERRE DE CAJA
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS public.configuracion_empresa (
+  id TEXT PRIMARY KEY DEFAULT 'default',
+  nombre TEXT NOT NULL DEFAULT 'COMERCIALIZADORA ARLUC C.A.',
+  rif TEXT NOT NULL DEFAULT 'J-50123456-7',
+  direccion TEXT NOT NULL DEFAULT 'Caracas, Venezuela',
+  telefono TEXT DEFAULT '0414-1234567',
+  logo TEXT DEFAULT '/logo-arluc.jpg',
+  slogan TEXT DEFAULT '¡Gracias por su compra!',
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.configuracion_empresa ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "configuracion_empresa_select_auth" ON public.configuracion_empresa
+  FOR SELECT TO authenticated USING ((select auth.uid()) IS NOT NULL);
+CREATE POLICY "configuracion_empresa_mod_admin" ON public.configuracion_empresa
+  FOR ALL TO authenticated USING (public.es_admin()) WITH CHECK (public.es_admin());
+
+CREATE TABLE IF NOT EXISTS public.movimientos_inventario (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  producto_id UUID REFERENCES public.productos(id) ON DELETE CASCADE,
+  tipo VARCHAR(50) NOT NULL,
+  cantidad NUMERIC(14, 3) NOT NULL,
+  stock_anterior NUMERIC(14, 3) NOT NULL,
+  stock_nuevo NUMERIC(14, 3) NOT NULL,
+  referencia VARCHAR(150),
+  usuario_id UUID REFERENCES public.usuarios(id) ON DELETE SET NULL,
+  detalles JSONB DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.movimientos_inventario ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "movimientos_select_auth" ON public.movimientos_inventario
+  FOR SELECT TO authenticated USING ((select auth.uid()) IS NOT NULL);
+CREATE POLICY "movimientos_insert_auth" ON public.movimientos_inventario
+  FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) IS NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_movimientos_inv_created ON public.movimientos_inventario(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_movimientos_inv_producto ON public.movimientos_inventario(producto_id);
+
+-- Política de UPDATE en productos para cajeros activos (Auto-Unboxing / Combos)
+CREATE POLICY "productos_update_stock_auth" ON public.productos
+  FOR UPDATE TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.usuarios u
+      WHERE u.id = (select auth.uid()) AND u.activo = true
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.usuarios u
+      WHERE u.id = (select auth.uid()) AND u.activo = true
+    )
+  );
+
+-- Columnas de crédito en clientes y tablas CxC
+ALTER TABLE public.clientes
+  ADD COLUMN IF NOT EXISTS linea_credito NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS credito_activo BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS moneda_credito TEXT NOT NULL DEFAULT 'usd' CHECK (moneda_credito IN ('usd', 'bs'));
+
+CREATE TABLE IF NOT EXISTS public.cxc_config (
+  id TEXT PRIMARY KEY DEFAULT 'default',
+  dias_gracia INTEGER NOT NULL DEFAULT 15 CHECK (dias_gracia >= 0),
+  porcentaje_recargo NUMERIC(6, 2) NOT NULL DEFAULT 5 CHECK (porcentaje_recargo >= 0),
+  aplicar_recargo_automatico BOOLEAN NOT NULL DEFAULT true,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.cxc_config ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "cxc_config_select_auth" ON public.cxc_config
+  FOR SELECT TO authenticated USING ((select auth.uid()) IS NOT NULL);
+CREATE POLICY "cxc_config_upsert_auth" ON public.cxc_config
+  FOR ALL TO authenticated USING ((select auth.uid()) IS NOT NULL) WITH CHECK ((select auth.uid()) IS NOT NULL);
+
+INSERT INTO public.cxc_config (id, dias_gracia, porcentaje_recargo, aplicar_recargo_automatico)
+VALUES ('default', 15, 5, true)
+ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS public.cxc_abonos (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  factura_id UUID NOT NULL REFERENCES public.facturas(id) ON DELETE CASCADE,
+  monto_usd NUMERIC(12, 2) NOT NULL CHECK (monto_usd > 0),
+  monto_bs NUMERIC(14, 2) NOT NULL DEFAULT 0,
+  metodo TEXT NOT NULL DEFAULT 'efectivo_usd',
+  referencia TEXT DEFAULT '',
+  notas TEXT DEFAULT '',
+  registrado_por UUID REFERENCES public.usuarios(id) ON DELETE SET NULL,
+  fecha TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.cxc_abonos ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "cxc_abonos_select_auth" ON public.cxc_abonos
+  FOR SELECT TO authenticated USING ((select auth.uid()) IS NOT NULL);
+CREATE POLICY "cxc_abonos_insert_auth" ON public.cxc_abonos
+  FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) IS NOT NULL);
+CREATE POLICY "cxc_abonos_delete_auth" ON public.cxc_abonos
+  FOR DELETE TO authenticated USING ((select auth.uid()) IS NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_cxc_abonos_factura ON public.cxc_abonos(factura_id);
+CREATE INDEX IF NOT EXISTS idx_cxc_abonos_fecha ON public.cxc_abonos(fecha DESC);
+
+-- Tabla turnos_caja (Cierre / Arqueo de Caja)
+CREATE TABLE IF NOT EXISTS public.turnos_caja (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  cajero_id UUID REFERENCES public.usuarios(id) ON DELETE SET NULL,
+  cajero_nombre TEXT NOT NULL DEFAULT 'Cajero',
+  estado TEXT NOT NULL DEFAULT 'abierto' CHECK (estado IN ('abierto', 'cerrado')),
+  fecha_apertura TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  fecha_cierre TIMESTAMPTZ,
+  fondo_inicial_usd NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  fondo_inicial_bs NUMERIC(14, 2) NOT NULL DEFAULT 0,
+  tasa_apertura NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  tasa_cierre NUMERIC(12, 2) DEFAULT 0,
+  totales_sistema JSONB NOT NULL DEFAULT '{}'::jsonb,
+  totales_declarados JSONB NOT NULL DEFAULT '{}'::jsonb,
+  diferencia_usd NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  diferencia_bs NUMERIC(14, 2) NOT NULL DEFAULT 0,
+  total_ventas_usd NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  total_abonos_cxc_usd NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  cantidad_facturas INTEGER NOT NULL DEFAULT 0,
+  observaciones TEXT DEFAULT '',
+  cerrado_por UUID REFERENCES public.usuarios(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.turnos_caja ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "turnos_caja_select_auth" ON public.turnos_caja
+  FOR SELECT TO authenticated USING ((select auth.uid()) IS NOT NULL);
+CREATE POLICY "turnos_caja_insert_auth" ON public.turnos_caja
+  FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) IS NOT NULL);
+CREATE POLICY "turnos_caja_update_auth" ON public.turnos_caja
+  FOR UPDATE TO authenticated USING ((select auth.uid()) IS NOT NULL) WITH CHECK ((select auth.uid()) IS NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_turnos_caja_estado ON public.turnos_caja(estado, fecha_apertura DESC);
 

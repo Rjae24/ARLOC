@@ -5,8 +5,10 @@ import { useAuth } from '../contexts/AuthContext';
 import { getEmpresaConfig } from '../utils/constants';
 import {
   getCxCConfig,
+  fetchCxCConfigFromDB,
   saveCxCConfig,
   getAbonosCxC,
+  fetchAbonosCxCFromDB,
   registrarAbonoCxC,
   eliminarAbonoCxC,
   extraerCreditoFactura,
@@ -124,15 +126,21 @@ export default function CuentasPorCobrar() {
 
       setFacturas(facturasTotales);
 
-      // 2. Cargar tasa de cambio más reciente
-      const { data: tasaData } = await supabase
-        .from('tasas_cambio')
-        .select('*')
-        .order('fecha_registro', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      const idsFacturas = facturasTotales.map((f) => f.id);
+      const [tasaRes, cfgRes, abonosRes] = await Promise.all([
+        supabase
+          .from('tasas_cambio')
+          .select('*')
+          .order('fecha_registro', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        fetchCxCConfigFromDB(),
+        fetchAbonosCxCFromDB(idsFacturas),
+      ]);
 
-      if (tasaData) setTasaHoy(tasaData);
+      if (tasaRes.data) setTasaHoy(tasaRes.data);
+      if (cfgRes) setConfig(cfgRes);
+      if (abonosRes) setAbonosMap(abonosRes);
       setEmpresa(getEmpresaConfig());
     } catch (e) {
       console.error('Error cargando cuentas por cobrar:', e);
@@ -244,7 +252,7 @@ export default function CuentasPorCobrar() {
       promedioDias,
       totalCuentas: activas.length,
     };
-  }, [cuentasProcesadas, config.diasGracia]);
+  }, [cuentasProcesadas]);
 
   // Paginación
   const totalItems = cuentasFiltradas.length;
@@ -257,17 +265,18 @@ export default function CuentasPorCobrar() {
     setCurrentPage(1);
   }, [search, filtroEstado]);
 
-  function handleSaveConfig(newConfig) {
-    const saved = saveCxCConfig(newConfig);
+  async function handleSaveConfig(newConfig) {
+    const saved = await saveCxCConfig(newConfig);
     setConfig(saved);
   }
 
-  function handleRegistrarAbono(facturaId, abono) {
-    registrarAbonoCxC(facturaId, abono);
-    setAbonosMap(getAbonosCxC());
+  async function handleRegistrarAbono(facturaId, abono) {
+    const nuevo = await registrarAbonoCxC(facturaId, abono, profile?.id);
+    const updatedMap = getAbonosCxC();
+    setAbonosMap(updatedMap);
     // Refrescar cuenta seleccionada si está en modal
     if (cuentaParaAbonar && cuentaParaAbonar.id === facturaId) {
-      const updatedAbonos = (abonosMap[facturaId] || []).concat(abono);
+      const updatedAbonos = updatedMap[facturaId] || [nuevo];
       const totalAbonado = updatedAbonos.reduce((s, a) => s + (parseFloat(a.monto_usd) || 0), 0);
       const calc = calcularMoraYSaldo({
         montoOriginalUSD: cuentaParaAbonar.montoOriginalUSD,
@@ -288,11 +297,12 @@ export default function CuentasPorCobrar() {
     }
   }
 
-  function handleEliminarAbono(facturaId, abonoId) {
-    eliminarAbonoCxC(facturaId, abonoId);
-    setAbonosMap(getAbonosCxC());
+  async function handleEliminarAbono(facturaId, abonoId) {
+    await eliminarAbonoCxC(facturaId, abonoId);
+    const updatedMap = getAbonosCxC();
+    setAbonosMap(updatedMap);
     if (cuentaParaAbonar && cuentaParaAbonar.id === facturaId) {
-      const updatedAbonos = (cuentaParaAbonar.abonos || []).filter((a) => a.id !== abonoId);
+      const updatedAbonos = updatedMap[facturaId] || [];
       const totalAbonado = updatedAbonos.reduce((s, a) => s + (parseFloat(a.monto_usd) || 0), 0);
       const calc = calcularMoraYSaldo({
         montoOriginalUSD: cuentaParaAbonar.montoOriginalUSD,

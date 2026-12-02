@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { formatFecha, getWhatsAppUrl, getPhoneCallUrl } from '../utils/formatters';
-import { mergeClienteCredito, saveClienteCreditoLocal } from '../services/cuentasCobrarService';
+import { mergeClienteCredito, saveClienteCreditoDB, saveClienteCreditoLocal } from '../services/cuentasCobrarService';
 import toast from 'react-hot-toast';
 import Pagination from '../components/common/Pagination';
 import { useAuth } from '../contexts/AuthContext';
@@ -59,6 +59,11 @@ export default function Clientes() {
         telefono: form.telefono,
         direccion: form.direccion,
         email: form.email,
+        ...(isAdmin && {
+          linea_credito: parseFloat(form.linea_credito) || 0,
+          credito_activo: !!form.credito_activo,
+          moneda_credito: form.moneda_credito || 'usd',
+        }),
       };
 
       if (editando) {
@@ -98,23 +103,11 @@ export default function Clientes() {
     if (!creditoCliente || !isAdmin) return;
     setSavingCredito(true);
     try {
-      // 1. Guardar localmente de forma inmediata y garantizada
-      saveClienteCreditoLocal(creditoCliente.id, {
+      await saveClienteCreditoDB(creditoCliente.id, {
         linea_credito: creditoForm.linea_credito,
         credito_activo: creditoForm.credito_activo,
         moneda_credito: creditoForm.moneda_credito,
       });
-
-      // 2. Intentar guardar en Supabase si la columna existe en el schema
-      try {
-        await supabase.from('clientes').update({
-          linea_credito: parseFloat(creditoForm.linea_credito) || 0,
-          credito_activo: creditoForm.credito_activo,
-          moneda_credito: creditoForm.moneda_credito,
-        }).eq('id', creditoCliente.id);
-      } catch (errSupabase) {
-        console.warn('Columna de crédito en BD aún pendiente de migración:', errSupabase);
-      }
 
       toast.success('Línea de crédito actualizada');
       setShowCreditoModal(false);

@@ -1,31 +1,17 @@
-/**
- * Servicio y utilidades para Cuentas por Cobrar a Clientes.
- * 
- * Gestiona:
- * - Detección de cuentas de crédito o financiamiento por cobrar por cliente y factura.
- * - Cálculo de días transcurridos desde la emisión de la factura (salida de tienda).
- * - Configuración y aplicación de porcentaje de recargo o interés por mora después de X días.
- * - Registro de abonos / pagos parciales o totales de la deuda.
- * - Generación de mensajes para cobranza directa por WhatsApp.
- */
-
-import abonosSeed from '../data/cxc_abonos_seed.json';
+import { supabase } from '../lib/supabase';
 
 const STORAGE_KEY_CONFIG = 'arluc_cxc_config';
 const STORAGE_KEY_ABONOS = 'arluc_cxc_abonos';
-
-export const DEFAULT_CXC_CONFIG = {
-  diasGracia: 15,          // Días a partir de los cuales se aplica el recargo
-  porcentajeRecargo: 5,    // Porcentaje de recargo (%) a sumar
-  aplicarRecargoAutomatico: true, // Si se calcula sugerido automáticamente
-};
-
 const STORAGE_KEY_CLIENTES_CREDITO = 'arluc_clientes_credito_config';
 
-/**
- * Obtiene el mapa local de configuración de crédito de clientes:
- * { [clienteId]: { credito_activo: boolean, linea_credito: number, moneda_credito: string } }
- */
+export const DEFAULT_CXC_CONFIG = {
+  diasGracia: 15,
+  porcentajeRecargo: 5,
+  aplicarRecargoAutomatico: true,
+};
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function getClientesCreditoMap() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_CLIENTES_CREDITO);
@@ -36,9 +22,6 @@ export function getClientesCreditoMap() {
   return {};
 }
 
-/**
- * Guarda o actualiza la configuración de crédito de un cliente
- */
 export function saveClienteCreditoLocal(clienteId, { linea_credito, credito_activo, moneda_credito }) {
   try {
     const map = getClientesCreditoMap();
@@ -54,12 +37,22 @@ export function saveClienteCreditoLocal(clienteId, { linea_credito, credito_acti
     return map[clienteId];
   } catch (e) {
     console.error('Error al guardar crédito local del cliente:', e);
+    return null;
   }
 }
 
-/**
- * Enriquece un cliente con los datos de crédito (si existen en BD o en almacenamiento local)
- */
+export async function saveClienteCreditoDB(clienteId, { linea_credito, credito_activo, moneda_credito }) {
+  const payload = {
+    linea_credito: parseFloat(linea_credito) || 0,
+    credito_activo: !!credito_activo,
+    moneda_credito: moneda_credito || 'usd',
+  };
+  saveClienteCreditoLocal(clienteId, payload);
+  const { error } = await supabase.from('clientes').update(payload).eq('id', clienteId);
+  if (error) throw error;
+  return payload;
+}
+
 export function mergeClienteCredito(cliente) {
   if (!cliente) return cliente;
   const map = getClientesCreditoMap();
@@ -72,9 +65,6 @@ export function mergeClienteCredito(cliente) {
   };
 }
 
-/**
- * Obtiene la configuración de recargos de cuentas por cobrar
- */
 export function getCxCConfig() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_CONFIG);
@@ -87,89 +77,203 @@ export function getCxCConfig() {
   return DEFAULT_CXC_CONFIG;
 }
 
-/**
- * Guarda la configuración de recargos de cuentas por cobrar
- */
-export function saveCxCConfig(cfg) {
+export async function fetchCxCConfigFromDB() {
   try {
-    const data = { ...DEFAULT_CXC_CONFIG, ...cfg };
+    const { data, error } = await supabase
+      .from('cxc_config')
+      .select('*')
+      .eq('id', 'default')
+      .maybeSingle();
+
+    if (error) throw error;
+    if (data) {
+      const mapped = {
+        diasGracia: Number(data.dias_gracia ?? DEFAULT_CXC_CONFIG.diasGracia),
+        porcentajeRecargo: Number(data.porcentaje_recargo ?? DEFAULT_CXC_CONFIG.porcentajeRecargo),
+        aplicarRecargoAutomatico: Boolean(data.aplicar_recargo_automatico),
+      };
+      localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(mapped));
+      return mapped;
+    }
+  } catch (e) {
+    console.warn('Error cargando configuración CxC desde Supabase, usando caché local:', e.message);
+  }
+  return getCxCConfig();
+}
+
+export async function saveCxCConfig(cfg) {
+  const data = { ...DEFAULT_CXC_CONFIG, ...cfg };
+  try {
     localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(data));
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('arluc_cxc_config_updated', { detail: data }));
     }
-    return data;
+    const { error } = await supabase.from('cxc_config').upsert({
+      id: 'default',
+      dias_gracia: data.diasGracia,
+      porcentaje_recargo: data.porcentajeRecargo,
+      aplicar_recargo_automatico: data.aplicarRecargoAutomatico,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) {
+      console.warn('Advertencia guardando cxc_config en Supabase:', error.message);
+    }
   } catch (e) {
     console.error('Error al guardar configuración de CxC:', e);
-    return DEFAULT_CXC_CONFIG;
   }
+  return data;
 }
 
-/**
- * Obtiene todos los abonos registrados (indexados por clave facturaId)
- * Estructura: { [facturaId]: [ { id, fecha, monto_usd, monto_bs, metodo, notas } ] }
- */
 export function getAbonosCxC() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_ABONOS);
     if (raw) return JSON.parse(raw);
-    // Si no hay datos en localStorage, inicializar con los casos de estudio generados
-    if (abonosSeed && Object.keys(abonosSeed).length > 0) {
-      localStorage.setItem(STORAGE_KEY_ABONOS, JSON.stringify(abonosSeed));
-      return abonosSeed;
-    }
   } catch (e) {
     console.error('Error al leer abonos de CxC:', e);
   }
-  return abonosSeed || {};
+  return {};
 }
 
-/**
- * Guarda un nuevo abono para una factura dada
- */
-export function registrarAbonoCxC(facturaId, abono) {
+function setAbonosCache(map) {
   try {
-    const todos = getAbonosCxC();
-    const listaActual = todos[facturaId] || [];
-    const nuevo = {
-      id: 'abono_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
-      fecha: new Date().toISOString(),
-      ...abono,
-    };
-    todos[facturaId] = [...listaActual, nuevo];
-    localStorage.setItem(STORAGE_KEY_ABONOS, JSON.stringify(todos));
+    localStorage.setItem(STORAGE_KEY_ABONOS, JSON.stringify(map));
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('arluc_cxc_abonos_updated', { detail: todos }));
+      window.dispatchEvent(new CustomEvent('arluc_cxc_abonos_updated', { detail: map }));
     }
-    return nuevo;
   } catch (e) {
-    console.error('Error al registrar abono en CxC:', e);
-    throw e;
+    console.warn('No se pudo actualizar caché local de abonos:', e);
   }
 }
 
+function mapRowsToAbonosMap(rows = []) {
+  const map = {};
+  for (const row of rows) {
+    const fid = row.factura_id;
+    if (!map[fid]) map[fid] = [];
+    map[fid].push({
+      id: row.id,
+      factura_id: row.factura_id,
+      fecha: row.fecha || row.created_at,
+      monto_usd: Number(row.monto_usd || 0),
+      monto_bs: Number(row.monto_bs || 0),
+      metodo: row.metodo || 'efectivo_usd',
+      referencia: row.referencia || '',
+      notas: row.notas || '',
+      registrado_por: row.registrado_por || null,
+    });
+  }
+  return map;
+}
+
 /**
- * Elimina un abono registrado
+ * Sincroniza y obtiene todos los abonos de CxC desde Supabase.
+ * Si la tabla está vacía y existen abonos locales de facturas reales, los migra automáticamente.
  */
-export function eliminarAbonoCxC(facturaId, abonoId) {
+export async function fetchAbonosCxCFromDB(facturasValidasIds = null) {
   try {
-    const todos = getAbonosCxC();
-    if (todos[facturaId]) {
-      todos[facturaId] = todos[facturaId].filter((a) => a.id !== abonoId);
-      localStorage.setItem(STORAGE_KEY_ABONOS, JSON.stringify(todos));
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('arluc_cxc_abonos_updated', { detail: todos }));
+    const { data, error } = await supabase
+      .from('cxc_abonos')
+      .select('*')
+      .order('fecha', { ascending: true });
+
+    if (error) throw error;
+
+    let rows = data || [];
+    if (rows.length === 0) {
+      const localMap = getAbonosCxC();
+      const validSet = Array.isArray(facturasValidasIds) ? new Set(facturasValidasIds) : null;
+      const toInsert = [];
+
+      Object.entries(localMap).forEach(([facturaId, lista]) => {
+        if (!UUID_REGEX.test(facturaId)) return;
+        if (validSet && !validSet.has(facturaId)) return;
+        (lista || []).forEach((a) => {
+          const montoUsd = parseFloat(a.monto_usd || 0);
+          if (montoUsd > 0) {
+            toInsert.push({
+              factura_id: facturaId,
+              monto_usd: montoUsd,
+              monto_bs: parseFloat(a.monto_bs || 0),
+              metodo: a.metodo || 'efectivo_usd',
+              referencia: a.referencia || '',
+              notas: a.notas || '',
+              fecha: a.fecha || new Date().toISOString(),
+            });
+          }
+        });
+      });
+
+      if (toInsert.length > 0) {
+        const { data: migrated, error: migErr } = await supabase
+          .from('cxc_abonos')
+          .insert(toInsert)
+          .select();
+        if (!migErr && migrated) {
+          rows = migrated;
+        }
       }
     }
+
+    const map = mapRowsToAbonosMap(rows);
+    setAbonosCache(map);
+    return map;
   } catch (e) {
-    console.error('Error al eliminar abono en CxC:', e);
+    console.warn('Error cargando abonos CxC desde Supabase, usando caché local:', e.message);
+    return getAbonosCxC();
   }
 }
 
-/**
- * Calcula de manera contable el recargo por mora y el saldo pendiente.
- * - Si el cliente ya pagó el capital original a tiempo o lo liquidó: NO aplica mora.
- * - La mora solo se calcula sobre el capital pendiente real no pagado.
- */
+export async function registrarAbonoCxC(facturaId, abono, usuarioId = null) {
+  const payload = {
+    factura_id: facturaId,
+    monto_usd: parseFloat(abono.monto_usd),
+    monto_bs: parseFloat(abono.monto_bs || 0),
+    metodo: abono.metodo || 'efectivo_usd',
+    referencia: abono.referencia || '',
+    notas: abono.notas || '',
+    registrado_por: usuarioId || null,
+    fecha: abono.fecha || new Date().toISOString(),
+  };
+
+  const { data, error } = await supabase
+    .from('cxc_abonos')
+    .insert(payload)
+    .select()
+    .single();
+
+  if (error) throw error;
+
+  const nuevo = {
+    id: data.id,
+    factura_id: data.factura_id,
+    fecha: data.fecha || data.created_at,
+    monto_usd: Number(data.monto_usd),
+    monto_bs: Number(data.monto_bs || 0),
+    metodo: data.metodo,
+    referencia: data.referencia || '',
+    notas: data.notas || '',
+    registrado_por: data.registrado_por,
+  };
+
+  const todos = getAbonosCxC();
+  todos[facturaId] = [...(todos[facturaId] || []), nuevo];
+  setAbonosCache(todos);
+  return nuevo;
+}
+
+export async function eliminarAbonoCxC(facturaId, abonoId) {
+  if (UUID_REGEX.test(String(abonoId))) {
+    const { error } = await supabase.from('cxc_abonos').delete().eq('id', abonoId);
+    if (error) throw error;
+  }
+
+  const todos = getAbonosCxC();
+  if (todos[facturaId]) {
+    todos[facturaId] = todos[facturaId].filter((a) => a.id !== abonoId);
+    setAbonosCache(todos);
+  }
+}
+
 export function calcularMoraYSaldo({
   montoOriginalUSD = 0,
   totalAbonadoUSD = 0,
@@ -182,7 +286,6 @@ export function calcularMoraYSaldo({
   const original = parseFloat(montoOriginalUSD) || 0;
   const abonado = parseFloat(totalAbonadoUSD) || 0;
 
-  // Si ya cubrió el capital original, la cuenta está saldada y sin mora
   if (abonado >= original) {
     return {
       recargoUSD: 0,
@@ -212,9 +315,6 @@ export function calcularMoraYSaldo({
   };
 }
 
-/**
- * Calcula los días transcurridos desde la fecha de salida/emisión
- */
 export function calcularDiasTranscurridos(fechaEmision) {
   if (!fechaEmision) return 0;
   const emision = new Date(fechaEmision).getTime();
@@ -224,9 +324,6 @@ export function calcularDiasTranscurridos(fechaEmision) {
   return Math.floor(diffMs / (1000 * 60 * 60 * 24));
 }
 
-/**
- * Extrae y calcula el monto financiado o a crédito de una factura emitida
- */
 export function extraerCreditoFactura(factura) {
   if (!factura || factura.estado === 'anulada') {
     return { tieneCredito: false, montoUSD: 0, montoBs: 0, tipo: null };
@@ -238,7 +335,6 @@ export function extraerCreditoFactura(factura) {
   let tipoCredito = null;
 
   for (const m of metodos) {
-    // Solo crédito directo otorgado por la tienda a los clientes (NO Cashea)
     if (m.metodo_id === 'credito' || m.metodo === 'Crédito' || m.metodo === 'credito') {
       const u = parseFloat(m.monto_usd || 0);
       const b = parseFloat(m.monto_bs || 0);
@@ -258,9 +354,6 @@ export function extraerCreditoFactura(factura) {
   };
 }
 
-/**
- * Construye el mensaje personalizado para WhatsApp
- */
 export function generarMensajeCobroWhatsApp({ cliente, cuenta, saldoTotalUSD, saldoTotalBs, dias, recargoUSD, porcentajeRecargo, empresa }) {
   const nombreCliente = cliente?.nombre || 'Estimado(a) Cliente';
   const nombreEmpresa = empresa?.nombre || 'Comercializadora ARLUC';
