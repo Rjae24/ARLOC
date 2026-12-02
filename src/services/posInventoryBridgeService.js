@@ -170,46 +170,54 @@ export async function asegurarStockConAutoUnbox({
       );
     }
 
-    const nuevoStockPadre = stockPadre - empaquesNecesarios;
     const unidadesSumadas = empaquesNecesarios * factor;
     const nuevoStockDetallado = stockActualDetallado + unidadesSumadas;
 
-    const [upPadre, upDetallado] = await Promise.all([
-      supabase.from('productos').update({ stock: nuevoStockPadre }).eq('id', padre.id),
-      supabase.from('productos').update({ stock: nuevoStockDetallado }).eq('id', producto.id),
-    ]);
+    const { data: rpcData, error: rpcErr } = await supabase.rpc('desincorporar_empaque', {
+      p_producto_detallado_id: producto.id,
+      p_cantidad_empaques: empaquesNecesarios,
+    });
 
-    if (upPadre.error || upDetallado.error) {
-      throw new Error('Error al ejecutar la apertura automática de empaque en la base de datos.');
+    if (rpcErr || !rpcData?.success) {
+      const nuevoStockPadre = stockPadre - empaquesNecesarios;
+      const [upPadre, upDetallado] = await Promise.all([
+        supabase.from('productos').update({ stock: nuevoStockPadre }).eq('id', padre.id),
+        supabase.from('productos').update({ stock: nuevoStockDetallado }).eq('id', producto.id),
+      ]);
+
+      if (upPadre.error || upDetallado.error) {
+        throw new Error(rpcErr?.message || 'Error al ejecutar la apertura automática de empaque en la base de datos.');
+      }
+
+      await Promise.all([
+        registrarMovimientoInventario({
+          productoId: padre.id,
+          tipo: 'apertura_empaque',
+          cantidad: -empaquesNecesarios,
+          stockAnterior: stockPadre,
+          stockNuevo: nuevoStockPadre,
+          referencia: `Apertura automática en Caja (-${empaquesNecesarios} para ${producto.nombre})`,
+          usuarioId,
+          detalles: { producto_detallado_id: producto.id, unidades_generadas: unidadesSumadas },
+        }),
+        registrarMovimientoInventario({
+          productoId: producto.id,
+          tipo: 'apertura_empaque',
+          cantidad: unidadesSumadas,
+          stockAnterior: stockActualDetallado,
+          stockNuevo: nuevoStockDetallado,
+          referencia: `Apertura automática (+${unidadesSumadas} desde ${padre.nombre})`,
+          usuarioId,
+          detalles: { empaques_abiertos: empaquesNecesarios, padre_id: padre.id },
+        }),
+      ]);
     }
 
-    await Promise.all([
-      registrarMovimientoInventario({
-        productoId: padre.id,
-        tipo: 'apertura_empaque',
-        cantidad: -empaquesNecesarios,
-        stockAnterior: stockPadre,
-        stockNuevo: nuevoStockPadre,
-        referencia: `Apertura automática en Caja (-${empaquesNecesarios} para ${producto.nombre})`,
-        usuarioId,
-        detalles: { producto_detallado_id: producto.id, unidades_generadas: unidadesSumadas },
-      }),
-      registrarMovimientoInventario({
-        productoId: producto.id,
-        tipo: 'apertura_empaque',
-        cantidad: unidadesSumadas,
-        stockAnterior: stockActualDetallado,
-        stockNuevo: nuevoStockDetallado,
-        referencia: `Apertura automática (+${unidadesSumadas} desde ${padre.nombre})`,
-        usuarioId,
-        detalles: { empaques_abiertos: empaquesNecesarios, padre_id: padre.id },
-      }),
-    ]);
-
-    producto.stock = nuevoStockDetallado;
+    const stockFinalDetallado = Number(rpcData?.detallado_stock_nuevo ?? nuevoStockDetallado);
+    producto.stock = stockFinalDetallado;
     return {
       productoFinal: producto,
-      stockAntesVenta: nuevoStockDetallado,
+      stockAntesVenta: stockFinalDetallado,
       autoUnboxed: true,
       mensaje: `¡Se abrió automáticamente ${empaquesNecesarios} caja(s) de "${padre.nombre}" (+${unidadesSumadas} sueltas)!`,
     };

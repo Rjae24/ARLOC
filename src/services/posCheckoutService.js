@@ -271,30 +271,41 @@ export async function procesarEmisionFacturaPOS({
 
     if (infoStock?.esCombo && infoStock?.detalladoOrigenId) {
       const cantDetallada = infoStock.unidadesTotalesDetalladas;
-      const { data: origProd } = await supabase
-        .from('productos')
-        .select('stock')
-        .eq('id', infoStock.detalladoOrigenId)
-        .single();
+      const { error: comboRpcErr } = await supabase.rpc('descontar_stock_combo_pos', {
+        p_detallado_id: infoStock.detalladoOrigenId,
+        p_cantidad: cantDetallada,
+        p_referencia: `Venta ${factura.numero_factura} (Vía Combo: ${item.producto_nombre})`,
+        p_factura_id: factura.id,
+        p_combo_id: item.producto_id,
+      });
 
-      if (origProd) {
-        const stockAntes = Number(origProd.stock || 0);
-        const nuevoStock = Math.max(0, stockAntes - cantDetallada);
-        await supabase
+      if (comboRpcErr) {
+        console.warn('Fallback descuento combo:', comboRpcErr.message);
+        const { data: origProd } = await supabase
           .from('productos')
-          .update({ stock: nuevoStock })
-          .eq('id', infoStock.detalladoOrigenId);
+          .select('stock')
+          .eq('id', infoStock.detalladoOrigenId)
+          .single();
 
-        await registrarMovimientoInventario({
-          productoId: infoStock.detalladoOrigenId,
-          tipo: 'venta',
-          cantidad: -cantDetallada,
-          stockAnterior: stockAntes,
-          stockNuevo: nuevoStock,
-          referencia: `Venta ${factura.numero_factura} (Vía Combo: ${item.producto_nombre})`,
-          usuarioId: profile.id,
-          detalles: { factura_id: factura.id, combo_id: item.producto_id },
-        });
+        if (origProd) {
+          const stockAntes = Number(origProd.stock || 0);
+          const nuevoStock = Math.max(0, stockAntes - cantDetallada);
+          await supabase
+            .from('productos')
+            .update({ stock: nuevoStock })
+            .eq('id', infoStock.detalladoOrigenId);
+
+          await registrarMovimientoInventario({
+            productoId: infoStock.detalladoOrigenId,
+            tipo: 'venta',
+            cantidad: -cantDetallada,
+            stockAnterior: stockAntes,
+            stockNuevo: nuevoStock,
+            referencia: `Venta ${factura.numero_factura} (Vía Combo: ${item.producto_nombre})`,
+            usuarioId: profile.id,
+            detalles: { factura_id: factura.id, combo_id: item.producto_id },
+          });
+        }
       }
     } else {
       const stockAntes = infoStock?.stockAntesVenta ?? Number(item.stock_disponible || 0);

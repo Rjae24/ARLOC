@@ -48,11 +48,16 @@ export default function Usuarios() {
 
     setCreando(true);
     try {
-      await createUser(form.email, form.password, form.nombre_completo, form.rol);
+      const created = await createUser(form.email, form.password, form.nombre_completo, form.rol);
+      const newUserId = created?.user?.id || created?.id;
+      // Por seguridad, handle_new_user crea todo signup como 'vendedor'. Si el admin creó otro admin, lo promueve explícitamente:
+      if (form.rol === 'admin' && newUserId) {
+        await new Promise((r) => setTimeout(r, 600));
+        await supabase.from('usuarios').update({ rol: 'admin' }).eq('id', newUserId);
+      }
       toast.success('Usuario creado correctamente');
       setShowModal(false);
       setForm({ email: '', password: '', nombre_completo: '', rol: 'vendedor' });
-      // Wait a moment for the trigger to fire
       setTimeout(loadUsuarios, 1000);
     } catch (error) {
       toast.error(error.message);
