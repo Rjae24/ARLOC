@@ -23,6 +23,7 @@ const Usuarios = lazy(() => import('./pages/Usuarios'));
 const HistorialFacturas = lazy(() => import('./pages/HistorialFacturas'));
 const Reportes = lazy(() => import('./pages/Reportes'));
 const Configuracion = lazy(() => import('./pages/Configuracion'));
+const Asistencia = lazy(() => import('./pages/Asistencia'));
 const SuperAdmin = lazy(() => import('./pages/SuperAdmin'));
 const LibroDiario = lazy(() => import('./pages/contabilidad/LibroDiario'));
 const LibroMayor = lazy(() => import('./pages/contabilidad/LibroMayor'));
@@ -80,6 +81,7 @@ function AppRoutes() {
           <Route path="/ordenes-compra" element={<ProtectedRoute requiereAdminOEncargado modulo="ordenes_compra"><OrdenesCompra /></ProtectedRoute>} />
           <Route path="/tasa-cambio" element={<ProtectedRoute requiereAdminOEncargado modulo="tasa_cambio"><TasaCambio /></ProtectedRoute>} />
           <Route path="/historial" element={<ProtectedRoute requiereAdminOEncargado modulo="historial"><HistorialFacturas /></ProtectedRoute>} />
+          <Route path="/asistencia" element={<ProtectedRoute requiereAdminOEncargado modulo="asistencia"><Asistencia /></ProtectedRoute>} />
 
           {/* Contabilidad (oculta hasta lanzamiento oficial del Plan Full) */}
           <Route path="/contabilidad/plan-cuentas" element={<ProtectedRoute requiereAdmin modulo="contabilidad"><PlanCuentas /></ProtectedRoute>} />

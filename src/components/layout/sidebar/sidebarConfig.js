@@ -52,6 +52,7 @@ export const adminNavigationGroups = [
     items: [
       { to: '/tasa-cambio', label: 'Tasa BCV del Día', modulo: 'tasa_cambio' },
       { to: '/reportes', label: 'Reportes de Ventas', modulo: 'reportes' },
+      { to: '/asistencia', label: 'Control de Asistencia', modulo: 'asistencia' },
     ],
   },
   {

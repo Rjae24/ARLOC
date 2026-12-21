@@ -10,6 +10,7 @@ import CalendarioVentasMes from '../components/dashboard/CalendarioVentasMes';
 import ModalAlertasStock from '../components/dashboard/ModalAlertasStock';
 import ResumenChartsSection, { TopProductosChart } from '../components/dashboard/ResumenChartsSection';
 import VendedorDashboard from '../components/dashboard/VendedorDashboard';
+import AsistenciaWidget from '../components/asistencia/AsistenciaWidget';
 import {
   HiOutlineExclamationTriangle,
   HiOutlineArrowPath,
@@ -19,7 +20,7 @@ import {
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { profile, canManageBusiness } = useAuth();
+  const { profile, canManageBusiness, isEncargado } = useAuth();
   const isAdmin = canManageBusiness;
   const [stats, setStats] = useState({
     ventasHoy: 0,
@@ -233,6 +234,8 @@ export default function Dashboard() {
           <HiOutlineArrowPath /> Actualizar
         </button>
       </div>
+
+      {isEncargado && <AsistenciaWidget />}
 
       <ResumenKPIs
         stats={stats}

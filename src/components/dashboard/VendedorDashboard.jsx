@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { formatUSD, formatBs, formatTasa, formatFecha } from '../../utils/formatters';
+import AsistenciaWidget from '../asistencia/AsistenciaWidget';
 import {
   HiOutlineBanknotes,
   HiOutlineShoppingCart,
@@ -71,6 +72,8 @@ export default function VendedorDashboard({ profile, stats, tasaValor, onRefresh
           </button>
         </div>
       </div>
+
+      <AsistenciaWidget />
 
       {/* KPIs permitidos para vendedor: solo ventas de hoy + tasa BCV */}
       <div
