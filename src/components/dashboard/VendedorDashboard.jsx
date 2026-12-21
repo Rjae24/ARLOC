@@ -73,31 +73,93 @@ export default function VendedorDashboard({ profile, stats, tasaValor, onRefresh
       </div>
 
       {/* KPIs permitidos para vendedor: solo ventas de hoy + tasa BCV */}
-      <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
-        <div className="kpi-card">
-          <div className="kpi-card__icon kpi-card__icon--blue">
-            <HiOutlineBanknotes />
-          </div>
-          <div className="kpi-card__info">
-            <span className="kpi-card__label">Mis Ventas de Hoy</span>
-            <span className="kpi-card__value">{formatUSD(stats.ventasHoy)}</span>
-            <span className="kpi-card__sub">
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+          gap: '0.9rem',
+        }}
+      >
+        <div
+          style={{
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
+            borderRadius: '12px',
+            padding: '1.1rem 1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.85rem',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+              Mis Ventas de Hoy
+            </div>
+            <div style={{ fontSize: '1.75rem', fontWeight: 800, lineHeight: 1.2, marginTop: '0.2rem' }}>
+              {formatUSD(stats.ventasHoy)}
+            </div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
               {tasaValor > 0 ? formatBs(stats.ventasHoy * tasaValor) : 'Sin tasa'} · {stats.facturasHoy}{' '}
               {stats.facturasHoy === 1 ? 'factura' : 'facturas'}
-            </span>
+            </div>
+          </div>
+          <div
+            style={{
+              width: '48px',
+              height: '48px',
+              borderRadius: '12px',
+              background: 'rgba(59, 130, 246, 0.14)',
+              color: '#60A5FA',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '1.5rem',
+              flexShrink: 0,
+            }}
+          >
+            <HiOutlineBanknotes />
           </div>
         </div>
 
-        <div className="kpi-card">
-          <div className="kpi-card__icon kpi-card__icon--green">
-            <HiOutlineCurrencyDollar />
+        <div
+          style={{
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
+            borderRadius: '12px',
+            padding: '1.1rem 1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.85rem',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+              Tasa BCV del Día
+            </div>
+            <div style={{ fontSize: '1.75rem', fontWeight: 800, lineHeight: 1.2, marginTop: '0.2rem', color: '#10B981' }}>
+              {tasaValor > 0 ? formatTasa(tasaValor) : 'Sin registrar'}
+            </div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+              Solo lectura
+            </div>
           </div>
-          <div className="kpi-card__info">
-            <span className="kpi-card__label">Tasa BCV del Día</span>
-            <span className="kpi-card__value">
-              {tasaValor > 0 ? `Bs ${formatTasa(tasaValor)}` : 'Sin registrar'}
-            </span>
-            <span className="kpi-card__sub">Solo lectura</span>
+          <div
+            style={{
+              width: '48px',
+              height: '48px',
+              borderRadius: '12px',
+              background: 'rgba(16, 185, 129, 0.14)',
+              color: '#10B981',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '1.5rem',
+              flexShrink: 0,
+            }}
+          >
+            <HiOutlineCurrencyDollar />
           </div>
         </div>
       </div>
