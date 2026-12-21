@@ -40,7 +40,8 @@ function PageLoader() {
 }
 
 function AppRoutes() {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, isSuperAdmin, loading } = useAuth();
+  const homePath = isSuperAdmin ? '/superadmin' : '/dashboard';
 
   if (loading) {
     return (
@@ -54,7 +55,7 @@ function AppRoutes() {
   return (
     <Suspense fallback={<PageLoader />}>
       <Routes>
-        <Route path="/login" element={user && profile ? <Navigate to="/dashboard" /> : <Login />} />
+        <Route path="/login" element={user && profile ? <Navigate to={homePath} /> : <Login />} />
 
         <Route
           element={
@@ -63,7 +64,7 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         >
-          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/dashboard" element={isSuperAdmin ? <Navigate to="/superadmin" replace /> : <Dashboard />} />
           <Route path="/pos" element={<ProtectedRoute modulo="pos"><POS /></ProtectedRoute>} />
           <Route path="/cierre-caja" element={<ProtectedRoute modulo="cierre_caja"><CierreCaja /></ProtectedRoute>} />
           <Route path="/clientes" element={<ProtectedRoute modulo="clientes"><Clientes /></ProtectedRoute>} />
@@ -95,7 +96,7 @@ function AppRoutes() {
           <Route path="/superadmin" element={<ProtectedRoute requiereSuperAdmin><SuperAdmin /></ProtectedRoute>} />
         </Route>
 
-        <Route path="*" element={<Navigate to={user ? '/dashboard' : '/login'} />} />
+        <Route path="*" element={<Navigate to={user ? homePath : '/login'} />} />
       </Routes>
     </Suspense>
   );

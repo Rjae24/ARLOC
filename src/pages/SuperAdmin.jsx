@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '../lib/supabase';
 import ModalNuevaEmpresa from '../components/superadmin/ModalNuevaEmpresa';
+import ModalDetalleEmpresa from '../components/superadmin/ModalDetalleEmpresa';
 import {
   HiOutlinePlus,
   HiOutlineArrowPath,
@@ -9,7 +10,7 @@ import {
   HiOutlineCalendarDays,
   HiOutlineLockClosed,
   HiOutlineLockOpen,
-  HiOutlineSparkles,
+  HiOutlineEye,
 } from 'react-icons/hi2';
 
 function getDaysDiff(dateStr) {
@@ -22,27 +23,43 @@ function getDaysDiff(dateStr) {
 export default function SuperAdmin() {
   const [empresas, setEmpresas] = useState([]);
   const [planes, setPlanes] = useState([]);
+  const [usuarios, setUsuarios] = useState([]);
   const [userCounts, setUserCounts] = useState({});
+  const [productCounts, setProductCounts] = useState({});
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [empresaDetalle, setEmpresaDetalle] = useState(null);
   const [busyId, setBusyId] = useState(null);
-  const [seedingBeta, setSeedingBeta] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [empRes, planRes, usrRes] = await Promise.all([
-        supabase.from('empresas').select('*, planes(id, nombre, max_usuarios, max_productos)').order('created_at', { ascending: true }),
+      const [empRes, planRes, usrRes, prodRes] = await Promise.all([
+        supabase
+          .from('empresas')
+          .select('*, planes(id, nombre, max_usuarios, max_productos)')
+          .order('created_at', { ascending: true }),
         supabase.from('planes').select('*').order('max_usuarios', { ascending: true }),
-        supabase.from('usuarios').select('id, empresa_id, activo'),
+        supabase.from('usuarios').select('id, nombre_completo, email, rol, activo, empresa_id, es_superadmin, created_at'),
+        supabase.from('productos').select('empresa_id'),
       ]);
-      setEmpresas(empRes.data || []);
+      const allEmpresas = (empRes.data || []).filter((e) => !e.es_beta_publica);
+      setEmpresas(allEmpresas);
       setPlanes(planRes.data || []);
-      const counts = {};
-      (usrRes.data || []).forEach((u) => {
-        if (u.activo) counts[u.empresa_id] = (counts[u.empresa_id] || 0) + 1;
+      const allUsers = usrRes.data || [];
+      setUsuarios(allUsers);
+
+      const uCounts = {};
+      allUsers.forEach((u) => {
+        if (u.activo && !u.es_superadmin) uCounts[u.empresa_id] = (uCounts[u.empresa_id] || 0) + 1;
       });
-      setUserCounts(counts);
+      setUserCounts(uCounts);
+
+      const pCounts = {};
+      (prodRes.data || []).forEach((p) => {
+        pCounts[p.empresa_id] = (pCounts[p.empresa_id] || 0) + 1;
+      });
+      setProductCounts(pCounts);
     } catch (err) {
       toast.error(err.message || 'Error cargando empresas');
     } finally {
@@ -81,43 +98,25 @@ export default function SuperAdmin() {
     updateCompany(emp.id, { fecha_vencimiento: nextDate, estado: 'activo' }, `Renovado hasta ${nextDate}`);
   }
 
-  async function handleEnsureBeta() {
-    setSeedingBeta(true);
-    try {
-      const { data, error } = await supabase.functions.invoke('manage-tenant', {
-        body: { action: 'ensure_beta_user' },
-      });
-      if (error) throw new Error(error.message);
-      if (data?.error) throw new Error(data.error);
-      toast.success(`Acceso Beta listo (${data.email})`);
-    } catch (err) {
-      toast.error(err.message || 'No se pudo inicializar usuario beta');
-    } finally {
-      setSeedingBeta(false);
-    }
-  }
+  const totalActivas = empresas.filter((e) => e.estado === 'activo' && getDaysDiff(e.fecha_vencimiento) >= -3).length;
+  const totalPorVencer = empresas.filter((e) => {
+    const d = getDaysDiff(e.fecha_vencimiento);
+    return e.estado === 'activo' && d >= -3 && d <= 5;
+  }).length;
+  const totalSoloLectura = empresas.filter((e) => e.estado === 'suspendido' || getDaysDiff(e.fecha_vencimiento) < -3).length;
 
   return (
     <div className="page">
       <div className="page__header">
         <div>
           <h1 className="page__title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <HiOutlineShieldCheck style={{ color: 'var(--primary)' }} /> Panel SuperAdmin SaaS
+            <HiOutlineShieldCheck style={{ color: 'var(--primary)' }} /> Mis Clientes SaaS
           </h1>
           <p className="page__subtitle">
-            Control de empresas, planes, fechas de pago y acceso al Modo Beta público
+            Administración exclusiva de empresas, planes, fechas de pago y usuarios por cliente
           </p>
         </div>
         <div className="page__actions">
-          <button
-            type="button"
-            className="btn btn--secondary"
-            onClick={handleEnsureBeta}
-            disabled={seedingBeta}
-            style={{ minHeight: '44px' }}
-          >
-            <HiOutlineSparkles /> {seedingBeta ? 'Preparando...' : 'Asegurar Demo Beta'}
-          </button>
           <button
             type="button"
             className="btn btn--secondary"
@@ -138,6 +137,34 @@ export default function SuperAdmin() {
         </div>
       </div>
 
+      {/* KPIs exclusivos del SaaS */}
+      <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', marginBottom: '1rem' }}>
+        <div className="kpi-card">
+          <div className="kpi-card__info">
+            <span className="kpi-card__label">Total Clientes</span>
+            <span className="kpi-card__value">{empresas.length}</span>
+          </div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-card__info">
+            <span className="kpi-card__label">Activos</span>
+            <span className="kpi-card__value" style={{ color: '#10B981' }}>{totalActivas}</span>
+          </div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-card__info">
+            <span className="kpi-card__label">Por Vencer / Gracia</span>
+            <span className="kpi-card__value" style={{ color: '#F59E0B' }}>{totalPorVencer}</span>
+          </div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-card__info">
+            <span className="kpi-card__label">Solo Lectura / Suspendidos</span>
+            <span className="kpi-card__value" style={{ color: '#EF4444' }}>{totalSoloLectura}</span>
+          </div>
+        </div>
+      </div>
+
       <div className="card">
         <div className="table-container">
           <table className="table">
@@ -146,6 +173,7 @@ export default function SuperAdmin() {
                 <th>Empresa</th>
                 <th>Plan</th>
                 <th>Usuarios</th>
+                <th>Productos</th>
                 <th>Vencimiento</th>
                 <th>Estado</th>
                 <th>Acciones</th>
@@ -156,9 +184,7 @@ export default function SuperAdmin() {
                 const dias = getDaysDiff(emp.fecha_vencimiento);
                 const isBusy = busyId === emp.id;
                 let estadoBadge;
-                if (emp.es_beta_publica) {
-                  estadoBadge = <span className="badge badge--info">Beta Pública</span>;
-                } else if (emp.estado === 'suspendido') {
+                if (emp.estado === 'suspendido') {
                   estadoBadge = <span className="badge badge--danger">Suspendido</span>;
                 } else if (dias < -3) {
                   estadoBadge = <span className="badge badge--danger">Solo Lectura ({dias}d)</span>;
@@ -181,7 +207,7 @@ export default function SuperAdmin() {
                     <td>
                       <select
                         value={emp.plan_id}
-                        disabled={isBusy || emp.es_beta_publica}
+                        disabled={isBusy}
                         onChange={(e) =>
                           updateCompany(emp.id, { plan_id: e.target.value }, `Plan actualizado a ${e.target.value}`)
                         }
@@ -195,56 +221,59 @@ export default function SuperAdmin() {
                     <td>
                       {userCounts[emp.id] || 0} / {emp.planes?.max_usuarios ?? '—'}
                     </td>
+                    <td>
+                      {productCounts[emp.id] || 0}{emp.planes?.max_productos ? ` / ${emp.planes.max_productos}` : ''}
+                    </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
-                      {emp.es_beta_publica ? (
-                        'Sin vencimiento'
-                      ) : (
-                        <input
-                          type="date"
-                          value={emp.fecha_vencimiento}
-                          disabled={isBusy}
-                          onChange={(e) =>
-                            updateCompany(
-                              emp.id,
-                              { fecha_vencimiento: e.target.value },
-                              `Fecha actualizada a ${e.target.value}`,
-                            )
-                          }
-                          style={{ minHeight: '40px' }}
-                        />
-                      )}
+                      <input
+                        type="date"
+                        value={emp.fecha_vencimiento}
+                        disabled={isBusy}
+                        onChange={(e) =>
+                          updateCompany(
+                            emp.id,
+                            { fecha_vencimiento: e.target.value },
+                            `Fecha actualizada a ${e.target.value}`,
+                          )
+                        }
+                        style={{ minHeight: '40px' }}
+                      />
                     </td>
                     <td>{estadoBadge}</td>
                     <td>
                       <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                        {!emp.es_beta_publica && (
-                          <>
-                            <button
-                              type="button"
-                              className="btn btn--secondary btn--xs"
-                              disabled={isBusy}
-                              onClick={() => renovar30Dias(emp)}
-                              style={{ minHeight: '40px' }}
-                            >
-                              <HiOutlineCalendarDays /> +30 días
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn--ghost btn--xs"
-                              disabled={isBusy}
-                              onClick={() =>
-                                updateCompany(
-                                  emp.id,
-                                  { estado: emp.estado === 'activo' ? 'suspendido' : 'activo' },
-                                  emp.estado === 'activo' ? 'Empresa suspendida' : 'Empresa reactivada',
-                                )
-                              }
-                              style={{ minHeight: '40px', color: emp.estado === 'activo' ? '#EF4444' : '#10B981' }}
-                            >
-                              {emp.estado === 'activo' ? <><HiOutlineLockClosed /> Suspender</> : <><HiOutlineLockOpen /> Activar</>}
-                            </button>
-                          </>
-                        )}
+                        <button
+                          type="button"
+                          className="btn btn--secondary btn--xs"
+                          onClick={() => setEmpresaDetalle(emp)}
+                          style={{ minHeight: '40px' }}
+                        >
+                          <HiOutlineEye /> Ver Info
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--secondary btn--xs"
+                          disabled={isBusy}
+                          onClick={() => renovar30Dias(emp)}
+                          style={{ minHeight: '40px' }}
+                        >
+                          <HiOutlineCalendarDays /> +30 días
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--xs"
+                          disabled={isBusy}
+                          onClick={() =>
+                            updateCompany(
+                              emp.id,
+                              { estado: emp.estado === 'activo' ? 'suspendido' : 'activo' },
+                              emp.estado === 'activo' ? 'Empresa suspendida' : 'Empresa reactivada',
+                            )
+                          }
+                          style={{ minHeight: '40px', color: emp.estado === 'activo' ? '#EF4444' : '#10B981' }}
+                        >
+                          {emp.estado === 'activo' ? <><HiOutlineLockClosed /> Suspender</> : <><HiOutlineLockOpen /> Activar</>}
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -252,8 +281,8 @@ export default function SuperAdmin() {
               })}
               {empresas.length === 0 && (
                 <tr>
-                  <td colSpan="6" className="table__empty">
-                    {loading ? 'Cargando empresas...' : 'No hay empresas registradas'}
+                  <td colSpan="7" className="table__empty">
+                    {loading ? 'Cargando clientes...' : 'No hay clientes registrados'}
                   </td>
                 </tr>
               )}
@@ -267,6 +296,13 @@ export default function SuperAdmin() {
         planes={planes}
         onClose={() => setShowModal(false)}
         onCreated={loadData}
+      />
+
+      <ModalDetalleEmpresa
+        empresa={empresaDetalle}
+        usuarios={usuarios}
+        productCount={empresaDetalle ? productCounts[empresaDetalle.id] || 0 : 0}
+        onClose={() => setEmpresaDetalle(null)}
       />
     </div>
   );

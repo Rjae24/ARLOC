@@ -1,7 +1,11 @@
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import SidebarGroup from './sidebar/SidebarGroup';
-import { adminNavigationGroups, vendedorNavigationGroups } from './sidebar/sidebarConfig';
+import {
+  adminNavigationGroups,
+  vendedorNavigationGroups,
+  superAdminNavigationGroups,
+} from './sidebar/sidebarConfig';
 import {
   HiOutlineArrowRightOnRectangle,
   HiOutlineBars3,
@@ -12,7 +16,11 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
   const { profile, canManageBusiness, isSuperAdmin, hasModule, signOut } = useAuth();
   const navigate = useNavigate();
 
-  const rawGroups = canManageBusiness ? adminNavigationGroups : vendedorNavigationGroups;
+  const rawGroups = isSuperAdmin
+    ? superAdminNavigationGroups
+    : canManageBusiness
+      ? adminNavigationGroups
+      : vendedorNavigationGroups;
   const groups = rawGroups
     .filter((group) => {
       if (group.superAdminOnly && !isSuperAdmin) return false;

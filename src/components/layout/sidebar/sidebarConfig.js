@@ -73,6 +73,16 @@ export const adminNavigationGroups = [
   },
 ];
 
+export const superAdminNavigationGroups = [
+  {
+    id: 'superadmin',
+    label: 'Mis Clientes (SaaS)',
+    icon: HiOutlineShieldCheck,
+    to: '/superadmin',
+    superAdminOnly: true,
+  },
+];
+
 export const vendedorNavigationGroups = [
   {
     id: 'dashboard',

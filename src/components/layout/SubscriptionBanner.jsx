@@ -2,9 +2,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import { HiOutlineExclamationTriangle, HiOutlineLockClosed, HiOutlineSparkles } from 'react-icons/hi2';
 
 export default function SubscriptionBanner() {
-  const { empresa, plan, isAdmin, subscriptionStatus, diasParaVencer, isReadOnly } = useAuth();
+  const { empresa, plan, isAdmin, isSuperAdmin, subscriptionStatus, diasParaVencer, isReadOnly } = useAuth();
 
-  if (!empresa) return null;
+  if (!empresa || isSuperAdmin) return null;
 
   const banners = [];
 

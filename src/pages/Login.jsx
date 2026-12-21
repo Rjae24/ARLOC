@@ -2,29 +2,23 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import ThemeToggle from '../components/common/ThemeToggle';
+import ModalRegistroBeta from '../components/auth/ModalRegistroBeta';
 import toast from 'react-hot-toast';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [betaLoading, setBetaLoading] = useState(false);
+  const [showBetaModal, setShowBetaModal] = useState(false);
   const { signIn } = useAuth();
   const navigate = useNavigate();
 
-  async function handleDemoBeta() {
-    setBetaLoading(true);
-    try {
-      await signIn('demo@arluc.app', 'ArlucBeta2026!');
-      toast.success('Ingresaste al Modo Beta Demo (máx. 50 productos)');
+  async function doSignIn(targetEmail, targetPassword) {
+    const res = await signIn(targetEmail, targetPassword);
+    if (res?.profile?.es_superadmin) {
+      navigate('/superadmin');
+    } else {
       navigate('/dashboard');
-    } catch (error) {
-      toast.error(
-        'El acceso Demo Beta aún no ha sido inicializado por el SuperAdmin. ' +
-        (error.message ? `(${error.message})` : ''),
-      );
-    } finally {
-      setBetaLoading(false);
     }
   }
 
@@ -37,11 +31,21 @@ export default function Login() {
 
     setLoading(true);
     try {
-      await signIn(email, password);
+      await doSignIn(email, password);
       toast.success('¡Bienvenido!');
-      navigate('/dashboard');
     } catch (error) {
       toast.error(error.message || 'Error al iniciar sesión');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleBetaRegistered({ email: betaEmail, password: betaPassword }) {
+    setLoading(true);
+    try {
+      await doSignIn(betaEmail, betaPassword);
+    } catch (error) {
+      toast.error(error.message || 'Cuenta creada. Ahora inicia sesión con tus datos.');
     } finally {
       setLoading(false);
     }
@@ -68,6 +72,7 @@ export default function Login() {
               placeholder="correo@ejemplo.com"
               autoComplete="email"
               disabled={loading}
+              style={{ minHeight: '44px', fontSize: '16px' }}
             />
           </div>
 
@@ -81,10 +86,11 @@ export default function Login() {
               placeholder="••••••••"
               autoComplete="current-password"
               disabled={loading}
+              style={{ minHeight: '44px', fontSize: '16px' }}
             />
           </div>
 
-          <button type="submit" className="btn btn--primary btn--full" style={{ minHeight: '44px' }} disabled={loading || betaLoading}>
+          <button type="submit" className="btn btn--primary btn--full" style={{ minHeight: '44px' }} disabled={loading}>
             {loading ? (
               <span className="btn__loading">
                 <span className="loading-spinner loading-spinner--small" />
@@ -99,10 +105,10 @@ export default function Login() {
             type="button"
             className="btn btn--secondary btn--full"
             style={{ minHeight: '44px', marginTop: '0.5rem' }}
-            disabled={loading || betaLoading}
-            onClick={handleDemoBeta}
+            disabled={loading}
+            onClick={() => setShowBetaModal(true)}
           >
-            {betaLoading ? 'Abriendo Demo Beta...' : 'Probar Modo Beta (Hasta 50 productos)'}
+            Crear Cuenta en Modo Beta (Hasta 50 productos)
           </button>
         </form>
 
@@ -110,6 +116,12 @@ export default function Login() {
           ARLUC C.A. &copy; {new Date().getFullYear()}
         </p>
       </div>
+
+      <ModalRegistroBeta
+        show={showBetaModal}
+        onClose={() => setShowBetaModal(false)}
+        onRegistered={handleBetaRegistered}
+      />
     </div>
   );
 }

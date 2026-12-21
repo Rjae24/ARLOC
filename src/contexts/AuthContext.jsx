@@ -122,6 +122,7 @@ export function AuthProvider({ children }) {
         }
 
         setProfile(profileData || null);
+        return { ...data, profile: profileData || null };
       }
 
       return data;
