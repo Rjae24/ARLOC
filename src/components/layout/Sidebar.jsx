@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import SidebarGroup from './sidebar/SidebarGroup';
+import ProfileModal from './ProfileModal';
 import {
   adminNavigationGroups,
   vendedorNavigationGroups,
@@ -15,6 +17,7 @@ import {
 export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) {
   const { profile, canManageBusiness, isSuperAdmin, hasModule, signOut } = useAuth();
   const navigate = useNavigate();
+  const [showProfileModal, setShowProfileModal] = useState(false);
 
   const rawGroups = isSuperAdmin
     ? superAdminNavigationGroups
@@ -126,11 +129,34 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
 
         {/* User info + logout */}
         <div className="sidebar__footer">
-          {!collapsed && (
-            <div className="sidebar__user">
-              <div className="sidebar__avatar">
-                {profile?.nombre_completo?.charAt(0)?.toUpperCase() || 'U'}
-              </div>
+          <button
+            type="button"
+            className="sidebar__user"
+            onClick={() => setShowProfileModal(true)}
+            title="Editar mi perfil"
+            style={{
+              width: '100%',
+              background: 'transparent',
+              border: 'none',
+              padding: collapsed ? '0.25rem 0' : undefined,
+              cursor: 'pointer',
+              textAlign: 'left',
+              justifyContent: collapsed ? 'center' : undefined,
+              minHeight: '44px',
+            }}
+          >
+            <div className="sidebar__avatar" style={{ overflow: 'hidden', flexShrink: 0 }}>
+              {profile?.avatar_url ? (
+                <img
+                  src={profile.avatar_url}
+                  alt={profile?.nombre_completo || 'Avatar'}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }}
+                />
+              ) : (
+                profile?.nombre_completo?.charAt(0)?.toUpperCase() || 'U'
+              )}
+            </div>
+            {!collapsed && (
               <div className="sidebar__user-info">
                 <span className="sidebar__user-name">{profile?.nombre_completo}</span>
                 <span className={`sidebar__user-role sidebar__user-role--${profile?.rol}`}>
@@ -143,14 +169,16 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
                         : 'Vendedor'}
                 </span>
               </div>
-            </div>
-          )}
+            )}
+          </button>
           <button className="sidebar__logout" onClick={handleSignOut} title="Cerrar Sesión">
             <HiOutlineArrowRightOnRectangle />
             {!collapsed && <span>Cerrar Sesión</span>}
           </button>
         </div>
       </aside>
+
+      <ProfileModal show={showProfileModal} onClose={() => setShowProfileModal(false)} />
     </>
   );
 }
