@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import SubscriptionBanner from './SubscriptionBanner';
 import ChangePasswordModal from './ChangePasswordModal';
+import RequirePhoneModal from './RequirePhoneModal';
 import ThemeToggle from '../common/ThemeToggle';
 import { HiOutlineBars3 } from 'react-icons/hi2';
 
@@ -76,6 +77,7 @@ export default function AppLayout() {
           <Outlet />
         </main>
         <ChangePasswordModal />
+        <RequirePhoneModal />
       </div>
     </div>
   );
