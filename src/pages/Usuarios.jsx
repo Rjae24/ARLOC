@@ -61,6 +61,22 @@ export default function Usuarios() {
     }
   }
 
+  async function cambiarRol(usuario, nuevoRol) {
+    if (usuario.id === user?.id || usuario.rol === 'admin') return;
+    if (!['vendedor', 'encargado'].includes(nuevoRol) || nuevoRol === usuario.rol) return;
+    try {
+      const { error } = await supabase
+        .from('usuarios')
+        .update({ rol: nuevoRol })
+        .eq('id', usuario.id);
+      if (error) throw error;
+      toast.success(`Rol de ${usuario.nombre_completo} cambiado a ${nuevoRol === 'encargado' ? 'Encargado' : 'Vendedor'}`);
+      await loadUsuarios();
+    } catch (error) {
+      toast.error(error.message || 'No se pudo cambiar el rol');
+    }
+  }
+
   async function toggleActivo(usuario) {
     if (usuario.id === user?.id) {
       toast.error('No puedes desactivar tu propia cuenta actual.');
@@ -179,9 +195,20 @@ export default function Usuarios() {
                   <td><strong>{u.nombre_completo}</strong></td>
                   <td style={{ color: '#A3A3A3' }}>{u.email}</td>
                   <td>
-                    <span className={`badge badge--${u.rol === 'admin' ? 'primary' : u.rol === 'encargado' ? 'warning' : 'info'}`}>
-                      {u.rol === 'admin' ? 'Admin' : u.rol === 'encargado' ? 'Encargado' : 'Vendedor'}
-                    </span>
+                    {u.id === user?.id || u.rol === 'admin' ? (
+                      <span className="badge badge--primary">Admin</span>
+                    ) : (
+                      <select
+                        value={u.rol}
+                        disabled={isReadOnly}
+                        onChange={(e) => cambiarRol(u, e.target.value)}
+                        aria-label={`Cambiar rol de ${u.nombre_completo}`}
+                        style={{ minHeight: '40px', fontSize: '0.85rem' }}
+                      >
+                        <option value="vendedor">Vendedor</option>
+                        <option value="encargado">Encargado</option>
+                      </select>
+                    )}
                   </td>
                   <td>
                     <span className={`badge ${u.activo ? 'badge--success' : 'badge--danger'}`}>
