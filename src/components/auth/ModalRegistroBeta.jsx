@@ -7,6 +7,7 @@ export default function ModalRegistroBeta({ show, onClose, onRegistered }) {
   const [form, setForm] = useState({
     nombre_empresa: '',
     rif: '',
+    telefono: '',
     nombre_dueno: '',
     email: '',
     password: '',
@@ -28,6 +29,7 @@ export default function ModalRegistroBeta({ show, onClose, onRegistered }) {
         body: {
           nombre_empresa: form.nombre_empresa.trim(),
           rif: form.rif.trim(),
+          telefono: form.telefono.trim(),
           nombre_dueno: form.nombre_dueno.trim(),
           email: form.email.trim().toLowerCase(),
           password: form.password,
@@ -38,7 +40,7 @@ export default function ModalRegistroBeta({ show, onClose, onRegistered }) {
 
       toast.success('¡Empresa Beta creada! Iniciando sesión...');
       const creds = { email: form.email.trim().toLowerCase(), password: form.password };
-      setForm({ nombre_empresa: '', rif: '', nombre_dueno: '', email: '', password: '' });
+      setForm({ nombre_empresa: '', rif: '', telefono: '', nombre_dueno: '', email: '', password: '' });
       onClose();
       await onRegistered(creds);
     } catch (err) {
@@ -75,16 +77,31 @@ export default function ModalRegistroBeta({ show, onClose, onRegistered }) {
             />
           </div>
 
-          <div className="form-group">
-            <label htmlFor="beta-rif">RIF (opcional)</label>
-            <input
-              id="beta-rif"
-              value={form.rif}
-              onChange={(e) => setForm({ ...form, rif: e.target.value })}
-              placeholder="Ej: J-12345678-9"
-              style={{ minHeight: '44px', fontSize: '16px' }}
-              disabled={saving}
-            />
+          <div className="form-row">
+            <div className="form-group">
+              <label htmlFor="beta-rif">RIF (opcional)</label>
+              <input
+                id="beta-rif"
+                value={form.rif}
+                onChange={(e) => setForm({ ...form, rif: e.target.value })}
+                placeholder="Ej: J-12345678-9"
+                style={{ minHeight: '44px', fontSize: '16px' }}
+                disabled={saving}
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="beta-telefono">Teléfono / WhatsApp *</label>
+              <input
+                id="beta-telefono"
+                type="tel"
+                value={form.telefono}
+                onChange={(e) => setForm({ ...form, telefono: e.target.value })}
+                placeholder="Ej: 0414-1234567"
+                style={{ minHeight: '44px', fontSize: '16px' }}
+                disabled={saving}
+                required
+              />
+            </div>
           </div>
 
           <div className="form-group">

@@ -9,6 +9,7 @@ export default function ModalNuevaEmpresa({ show, planes = [], onClose, onCreate
   const [form, setForm] = useState({
     nombre: '',
     rif: '',
+    telefono: '',
     plan_id: 'basico',
     fecha_vencimiento: defaultDue.toISOString().slice(0, 10),
     owner_nombre: '',
@@ -40,6 +41,7 @@ export default function ModalNuevaEmpresa({ show, planes = [], onClose, onCreate
       setForm({
         nombre: '',
         rif: '',
+        telefono: '',
         plan_id: 'basico',
         fecha_vencimiento: defaultDue.toISOString().slice(0, 10),
         owner_nombre: '',
@@ -98,15 +100,28 @@ export default function ModalNuevaEmpresa({ show, planes = [], onClose, onCreate
               </select>
             </div>
           </div>
-          <div className="form-group">
-            <label>Fecha de Próximo Pago / Vencimiento *</label>
-            <input
-              type="date"
-              value={form.fecha_vencimiento}
-              onChange={(e) => setForm({ ...form, fecha_vencimiento: e.target.value })}
-              style={{ minHeight: '44px', fontSize: '16px' }}
-              required
-            />
+          <div className="form-row">
+            <div className="form-group">
+              <label>Teléfono / WhatsApp *</label>
+              <input
+                type="tel"
+                value={form.telefono}
+                onChange={(e) => setForm({ ...form, telefono: e.target.value })}
+                placeholder="Ej: 0414-1234567"
+                style={{ minHeight: '44px', fontSize: '16px' }}
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label>Fecha de Próximo Pago / Vencimiento *</label>
+              <input
+                type="date"
+                value={form.fecha_vencimiento}
+                onChange={(e) => setForm({ ...form, fecha_vencimiento: e.target.value })}
+                style={{ minHeight: '44px', fontSize: '16px', colorScheme: 'dark' }}
+                required
+              />
+            </div>
           </div>
 
           <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '0.25rem 0' }} />
