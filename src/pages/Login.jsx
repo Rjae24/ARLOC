@@ -8,8 +8,25 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [betaLoading, setBetaLoading] = useState(false);
   const { signIn } = useAuth();
   const navigate = useNavigate();
+
+  async function handleDemoBeta() {
+    setBetaLoading(true);
+    try {
+      await signIn('demo@arluc.app', 'ArlucBeta2026!');
+      toast.success('Ingresaste al Modo Beta Demo (máx. 50 productos)');
+      navigate('/dashboard');
+    } catch (error) {
+      toast.error(
+        'El acceso Demo Beta aún no ha sido inicializado por el SuperAdmin. ' +
+        (error.message ? `(${error.message})` : ''),
+      );
+    } finally {
+      setBetaLoading(false);
+    }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -67,7 +84,7 @@ export default function Login() {
             />
           </div>
 
-          <button type="submit" className="btn btn--primary btn--full" disabled={loading}>
+          <button type="submit" className="btn btn--primary btn--full" style={{ minHeight: '44px' }} disabled={loading || betaLoading}>
             {loading ? (
               <span className="btn__loading">
                 <span className="loading-spinner loading-spinner--small" />
@@ -76,6 +93,16 @@ export default function Login() {
             ) : (
               'Iniciar Sesión'
             )}
+          </button>
+
+          <button
+            type="button"
+            className="btn btn--secondary btn--full"
+            style={{ minHeight: '44px', marginTop: '0.5rem' }}
+            disabled={loading || betaLoading}
+            onClick={handleDemoBeta}
+          >
+            {betaLoading ? 'Abriendo Demo Beta...' : 'Probar Modo Beta (Hasta 50 productos)'}
           </button>
         </form>
 

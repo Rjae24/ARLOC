@@ -23,6 +23,7 @@ const Usuarios = lazy(() => import('./pages/Usuarios'));
 const HistorialFacturas = lazy(() => import('./pages/HistorialFacturas'));
 const Reportes = lazy(() => import('./pages/Reportes'));
 const Configuracion = lazy(() => import('./pages/Configuracion'));
+const SuperAdmin = lazy(() => import('./pages/SuperAdmin'));
 const LibroDiario = lazy(() => import('./pages/contabilidad/LibroDiario'));
 const LibroMayor = lazy(() => import('./pages/contabilidad/LibroMayor'));
 const PlanCuentas = lazy(() => import('./pages/contabilidad/PlanCuentas'));
@@ -63,28 +64,35 @@ function AppRoutes() {
           }
         >
           <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/pos" element={<POS />} />
-          <Route path="/cierre-caja" element={<CierreCaja />} />
-          <Route path="/clientes" element={<Clientes />} />
-          <Route path="/cuentas-por-cobrar" element={<CuentasPorCobrar />} />
-          <Route path="/cuentas-por-cobrar/reportes" element={<ReportesCxC />} />
+          <Route path="/pos" element={<ProtectedRoute modulo="pos"><POS /></ProtectedRoute>} />
+          <Route path="/cierre-caja" element={<ProtectedRoute modulo="cierre_caja"><CierreCaja /></ProtectedRoute>} />
+          <Route path="/clientes" element={<ProtectedRoute modulo="clientes"><Clientes /></ProtectedRoute>} />
+          <Route path="/cuentas-por-cobrar" element={<ProtectedRoute modulo="cxc"><CuentasPorCobrar /></ProtectedRoute>} />
+          <Route path="/cuentas-por-cobrar/reportes" element={<ProtectedRoute modulo="cxc"><ReportesCxC /></ProtectedRoute>} />
+
+          {/* Admin + Encargado routes */}
+          <Route path="/reportes" element={<ProtectedRoute requiereAdminOEncargado modulo="reportes"><Reportes /></ProtectedRoute>} />
+          <Route path="/inventario" element={<ProtectedRoute requiereAdminOEncargado modulo="inventario"><Inventario /></ProtectedRoute>} />
+          <Route path="/inventario/operaciones" element={<ProtectedRoute requiereAdminOEncargado modulo="inventario"><HistorialOperacionesInventario /></ProtectedRoute>} />
+          <Route path="/inventario/reportes" element={<ProtectedRoute requiereAdminOEncargado modulo="reportes"><ReportesInventario /></ProtectedRoute>} />
+          <Route path="/proveedores" element={<ProtectedRoute requiereAdminOEncargado modulo="proveedores"><Proveedores /></ProtectedRoute>} />
+          <Route path="/ordenes-compra" element={<ProtectedRoute requiereAdminOEncargado modulo="ordenes_compra"><OrdenesCompra /></ProtectedRoute>} />
+          <Route path="/tasa-cambio" element={<ProtectedRoute requiereAdminOEncargado modulo="tasa_cambio"><TasaCambio /></ProtectedRoute>} />
+          <Route path="/historial" element={<ProtectedRoute requiereAdminOEncargado modulo="historial"><HistorialFacturas /></ProtectedRoute>} />
+
+          {/* Contabilidad (oculta hasta lanzamiento oficial del Plan Full) */}
+          <Route path="/contabilidad/plan-cuentas" element={<ProtectedRoute requiereAdmin modulo="contabilidad"><PlanCuentas /></ProtectedRoute>} />
+          <Route path="/contabilidad/libro-diario" element={<ProtectedRoute requiereAdmin modulo="contabilidad"><LibroDiario /></ProtectedRoute>} />
+          <Route path="/contabilidad/libro-mayor" element={<ProtectedRoute requiereAdmin modulo="contabilidad"><LibroMayor /></ProtectedRoute>} />
+          <Route path="/contabilidad/balance-comprobacion" element={<ProtectedRoute requiereAdmin modulo="contabilidad"><BalanceComprobacion /></ProtectedRoute>} />
+          <Route path="/contabilidad/estados-financieros" element={<ProtectedRoute requiereAdmin modulo="contabilidad"><EstadosFinancieros /></ProtectedRoute>} />
 
           {/* Admin-only routes */}
-          <Route path="/reportes" element={<ProtectedRoute requiereAdmin><Reportes /></ProtectedRoute>} />
-          <Route path="/inventario" element={<ProtectedRoute requiereAdmin><Inventario /></ProtectedRoute>} />
-          <Route path="/inventario/operaciones" element={<ProtectedRoute requiereAdmin><HistorialOperacionesInventario /></ProtectedRoute>} />
-          <Route path="/inventario/reportes" element={<ProtectedRoute requiereAdmin><ReportesInventario /></ProtectedRoute>} />
-          <Route path="/proveedores" element={<ProtectedRoute requiereAdmin><Proveedores /></ProtectedRoute>} />
-          <Route path="/ordenes-compra" element={<ProtectedRoute requiereAdmin><OrdenesCompra /></ProtectedRoute>} />
-          <Route path="/tasa-cambio" element={<ProtectedRoute requiereAdmin><TasaCambio /></ProtectedRoute>} />
-          <Route path="/contabilidad/plan-cuentas" element={<ProtectedRoute requiereAdmin><PlanCuentas /></ProtectedRoute>} />
-          <Route path="/contabilidad/libro-diario" element={<ProtectedRoute requiereAdmin><LibroDiario /></ProtectedRoute>} />
-          <Route path="/contabilidad/libro-mayor" element={<ProtectedRoute requiereAdmin><LibroMayor /></ProtectedRoute>} />
-          <Route path="/contabilidad/balance-comprobacion" element={<ProtectedRoute requiereAdmin><BalanceComprobacion /></ProtectedRoute>} />
-          <Route path="/contabilidad/estados-financieros" element={<ProtectedRoute requiereAdmin><EstadosFinancieros /></ProtectedRoute>} />
           <Route path="/usuarios" element={<ProtectedRoute requiereAdmin><Usuarios /></ProtectedRoute>} />
-          <Route path="/historial" element={<ProtectedRoute requiereAdmin><HistorialFacturas /></ProtectedRoute>} />
-          <Route path="/configuracion" element={<ProtectedRoute requiereAdmin><Configuracion /></ProtectedRoute>} />
+          <Route path="/configuracion" element={<ProtectedRoute requiereAdmin modulo="configuracion"><Configuracion /></ProtectedRoute>} />
+
+          {/* SuperAdmin-only route */}
+          <Route path="/superadmin" element={<ProtectedRoute requiereSuperAdmin><SuperAdmin /></ProtectedRoute>} />
         </Route>
 
         <Route path="*" element={<Navigate to={user ? '/dashboard' : '/login'} />} />

@@ -1,7 +1,35 @@
-import { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { supabase } from '../lib/supabase';
 
 const AuthContext = createContext({});
+
+function computeSubscriptionState(empresa) {
+  if (!empresa) {
+    return { diasParaVencer: null, subscriptionStatus: 'al_dia', isReadOnly: false };
+  }
+  if (empresa.es_beta_publica) {
+    return { diasParaVencer: 999, subscriptionStatus: 'al_dia', isReadOnly: false };
+  }
+  if (empresa.estado === 'suspendido') {
+    return { diasParaVencer: -999, subscriptionStatus: 'suspendido', isReadOnly: true };
+  }
+
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  const vence = new Date(`${empresa.fecha_vencimiento}T00:00:00`);
+  const diasParaVencer = Math.floor((vence.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
+
+  if (diasParaVencer < -3) {
+    return { diasParaVencer, subscriptionStatus: 'solo_lectura', isReadOnly: true };
+  }
+  if (diasParaVencer < 0) {
+    return { diasParaVencer, subscriptionStatus: 'gracia', isReadOnly: false };
+  }
+  if (diasParaVencer <= 5) {
+    return { diasParaVencer, subscriptionStatus: 'aviso_5_dias', isReadOnly: false };
+  }
+  return { diasParaVencer, subscriptionStatus: 'al_dia', isReadOnly: false };
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -13,7 +41,7 @@ export function AuthProvider({ children }) {
     try {
       const { data, error } = await supabase
         .from('usuarios')
-        .select('*')
+        .select('*, empresas(*, planes(*))')
         .eq('id', userId)
         .maybeSingle();
 
@@ -32,6 +60,7 @@ export function AuthProvider({ children }) {
     } catch (error) {
       console.error('Error fetching profile:', error);
       setProfile(null);
+      return null;
     } finally {
       setLoading(false);
     }
@@ -41,7 +70,6 @@ export function AuthProvider({ children }) {
     if (initializedRef.current) return;
     initializedRef.current = true;
 
-    // Get initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
       const currentUser = session?.user ?? null;
       setUser(currentUser);
@@ -52,7 +80,6 @@ export function AuthProvider({ children }) {
       }
     });
 
-    // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         const currentUser = session?.user ?? null;
@@ -83,7 +110,7 @@ export function AuthProvider({ children }) {
         setUser(data.user);
         const { data: profileData } = await supabase
           .from('usuarios')
-          .select('*')
+          .select('*, empresas(*, planes(*))')
           .eq('id', data.user.id)
           .maybeSingle();
 
@@ -106,52 +133,83 @@ export function AuthProvider({ children }) {
   async function signOut() {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
+    try {
+      localStorage.removeItem('arluc_empresa_config');
+      localStorage.removeItem('arluc_cxc_config');
+      localStorage.removeItem('arluc_cxc_abonos');
+    } catch {
+      // ignore storage errors
+    }
     setUser(null);
     setProfile(null);
   }
 
   async function createUser(email, password, nombreCompleto, rol) {
-    // Use the admin's current session to create user via signUp
-    // Note: This will sign the admin out and sign in as the new user
-    // We need to use a different approach - use the Supabase REST API directly
-    const response = await fetch(
-      `${import.meta.env.VITE_SUPABASE_URL}/auth/v1/signup`,
-      {
-        method: 'POST',
-        headers: {
-          'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email,
-          password,
-          data: {
-            nombre_completo: nombreCompleto,
-            rol: rol,
-          },
-        }),
-      }
-    );
-
-    const data = await response.json();
-    if (data.error || data.msg) {
-      throw new Error(data.error || data.msg || 'Error al crear usuario');
-    }
+    const { data, error } = await supabase.functions.invoke('manage-employee', {
+      body: {
+        action: 'create_employee',
+        email,
+        password,
+        nombre_completo: nombreCompleto,
+        rol,
+      },
+    });
+    if (error) throw new Error(error.message || 'Error al crear usuario');
+    if (data?.error) throw new Error(data.error);
     return data;
   }
 
+  async function updatePassword(newPassword) {
+    const { error: authErr } = await supabase.auth.updateUser({ password: newPassword });
+    if (authErr) throw authErr;
+    if (user?.id) {
+      await supabase
+        .from('usuarios')
+        .update({ debe_cambiar_clave: false })
+        .eq('id', user.id);
+      await fetchProfile(user.id);
+    }
+  }
+
+  const empresa = profile?.empresas || null;
+  const plan = empresa?.planes || null;
+  const isSuperAdmin = Boolean(profile?.es_superadmin);
   const isAdmin = profile?.rol === 'admin';
+  const isEncargado = profile?.rol === 'encargado';
   const isVendedor = profile?.rol === 'vendedor';
+  const canManageBusiness = isAdmin || isEncargado;
+
+  const { diasParaVencer, subscriptionStatus, isReadOnly } = useMemo(
+    () => computeSubscriptionState(empresa),
+    [empresa],
+  );
+
+  const hasModule = useCallback((mod) => {
+    // Contabilidad permanece oculta hasta su lanzamiento oficial
+    if (mod === 'contabilidad') return false;
+    const modulos = Array.isArray(plan?.modulos) ? plan.modulos : [];
+    return modulos.includes(mod);
+  }, [plan]);
 
   const value = {
     user,
     profile,
+    empresa,
+    plan,
     loading,
+    isSuperAdmin,
     isAdmin,
+    isEncargado,
     isVendedor,
+    canManageBusiness,
+    diasParaVencer,
+    subscriptionStatus,
+    isReadOnly,
+    hasModule,
     signIn,
     signOut,
     createUser,
+    updatePassword,
     refreshProfile: () => user && fetchProfile(user.id),
   };
 

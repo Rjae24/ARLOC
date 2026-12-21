@@ -18,9 +18,13 @@ export default function ModalProductoForm({
   const [factor, setFactor] = useState(20);
   const [detalladoOrigenId, setDetalladoOrigenId] = useState('');
   const [unidadesQueConsume, setUnidadesQueConsume] = useState(10);
+  const [motivoAjuste, setMotivoAjuste] = useState('');
+  const [notaAjuste, setNotaAjuste] = useState('');
 
   useEffect(() => {
     if (show) {
+      setMotivoAjuste('');
+      setNotaAjuste('');
       if (editando) {
         const meta = parseProductoMeta(editando);
         if (meta.esComboDetallado) {
@@ -57,8 +61,15 @@ export default function ModalProductoForm({
     return m.esDetallado;
   });
 
+  const stockCambio = Boolean(
+    editando && Number(form.stock || 0) !== Number(editando.stock || 0),
+  );
+
   function handleSubmitLocal(e) {
     e.preventDefault();
+    if (stockCambio && !motivoAjuste) {
+      return;
+    }
     let unidad = 'und';
     let esDetallado = false;
     let esComboDetallado = false;
@@ -93,6 +104,8 @@ export default function ModalProductoForm({
       producto_padre_id: esDetallado ? padreId : null,
       factor_conversion: esDetallado ? factor : 1,
       descripcion: descFinal,
+      motivo_ajuste: stockCambio ? motivoAjuste : null,
+      nota_ajuste: stockCambio ? notaAjuste.trim() : null,
     });
   }
 
@@ -368,6 +381,41 @@ export default function ModalProductoForm({
               />
             </div>
           </div>
+
+          {stockCambio && (
+            <div style={{ background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.35)', padding: '0.85rem', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#B45309' }}>
+                Cambio de stock detectado: {editando.stock} → {form.stock || 0} (Motivo obligatorio)
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label>Motivo del ajuste *</label>
+                <select
+                  value={motivoAjuste}
+                  onChange={(e) => setMotivoAjuste(e.target.value)}
+                  required
+                  style={{ minHeight: '44px', fontSize: '16px' }}
+                >
+                  <option value="">Selecciona un motivo...</option>
+                  <option value="Conteo físico">Conteo físico</option>
+                  <option value="Producto dañado / Merma">Producto dañado / Merma</option>
+                  <option value="Vencimiento">Vencimiento</option>
+                  <option value="Corrección de error">Corrección de error</option>
+                  <option value="Consumo interno">Consumo interno</option>
+                  <option value="Otro">Otro</option>
+                </select>
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label>Nota adicional (opcional)</label>
+                <input
+                  type="text"
+                  value={notaAjuste}
+                  onChange={(e) => setNotaAjuste(e.target.value)}
+                  placeholder="Ej: 2 unidades rotas al descargar..."
+                  style={{ minHeight: '44px', fontSize: '16px' }}
+                />
+              </div>
+            </div>
+          )}
 
           <div className="form-row">
             <div className="form-group">

@@ -82,7 +82,7 @@ export async function fetchCxCConfigFromDB() {
     const { data, error } = await supabase
       .from('cxc_config')
       .select('*')
-      .eq('id', 'default')
+      .limit(1)
       .maybeSingle();
 
     if (error) throw error;
@@ -108,8 +108,14 @@ export async function saveCxCConfig(cfg) {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('arluc_cxc_config_updated', { detail: data }));
     }
+    const { data: existing } = await supabase
+      .from('cxc_config')
+      .select('id, empresa_id')
+      .limit(1)
+      .maybeSingle();
     const { error } = await supabase.from('cxc_config').upsert({
-      id: 'default',
+      id: existing?.id || 'default',
+      ...(existing?.empresa_id ? { empresa_id: existing.empresa_id } : {}),
       dias_gracia: data.diasGracia,
       porcentaje_recargo: data.porcentajeRecargo,
       aplicar_recargo_automatico: data.aplicarRecargoAutomatico,

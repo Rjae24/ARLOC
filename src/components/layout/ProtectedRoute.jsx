@@ -1,8 +1,14 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 
-export default function ProtectedRoute({ children, requiereAdmin = false }) {
-  const { user, profile, loading, isAdmin, signOut } = useAuth();
+export default function ProtectedRoute({
+  children,
+  requiereAdmin = false,
+  requiereAdminOEncargado = false,
+  requiereSuperAdmin = false,
+  modulo = null,
+}) {
+  const { user, profile, loading, isAdmin, canManageBusiness, isSuperAdmin, hasModule, signOut } = useAuth();
 
   if (loading) {
     return (
@@ -44,8 +50,20 @@ export default function ProtectedRoute({ children, requiereAdmin = false }) {
     );
   }
 
+  if (requiereSuperAdmin && !isSuperAdmin) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
   if (requiereAdmin && !isAdmin) {
     return <Navigate to="/pos" replace />;
+  }
+
+  if (requiereAdminOEncargado && !canManageBusiness) {
+    return <Navigate to="/pos" replace />;
+  }
+
+  if (modulo && !hasModule(modulo)) {
+    return <Navigate to="/dashboard" replace />;
   }
 
   return children;

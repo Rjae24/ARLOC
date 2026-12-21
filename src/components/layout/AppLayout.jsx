@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
+import SubscriptionBanner from './SubscriptionBanner';
+import ChangePasswordModal from './ChangePasswordModal';
 import ThemeToggle from '../common/ThemeToggle';
 import { HiOutlineBars3 } from 'react-icons/hi2';
 
@@ -69,9 +71,11 @@ export default function AppLayout() {
           </div>
         </header>
 
+        <SubscriptionBanner />
         <main className="app-layout__main">
           <Outlet />
         </main>
+        <ChangePasswordModal />
       </div>
     </div>
   );

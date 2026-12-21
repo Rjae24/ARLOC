@@ -9,10 +9,27 @@ import {
 } from 'react-icons/hi2';
 
 export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) {
-  const { profile, isAdmin, signOut } = useAuth();
+  const { profile, canManageBusiness, isSuperAdmin, hasModule, signOut } = useAuth();
   const navigate = useNavigate();
 
-  const groups = isAdmin ? adminNavigationGroups : vendedorNavigationGroups;
+  const rawGroups = canManageBusiness ? adminNavigationGroups : vendedorNavigationGroups;
+  const groups = rawGroups
+    .filter((group) => {
+      if (group.superAdminOnly && !isSuperAdmin) return false;
+      if (group.roles && !group.roles.includes(profile?.rol)) return false;
+      if (group.modulo && !hasModule(group.modulo)) return false;
+      return true;
+    })
+    .map((group) => {
+      if (!group.items) return group;
+      const items = group.items.filter((item) => {
+        if (item.roles && !item.roles.includes(profile?.rol)) return false;
+        if (item.modulo && !hasModule(item.modulo)) return false;
+        return true;
+      });
+      return { ...group, items };
+    })
+    .filter((group) => !group.items || group.items.length > 0);
 
   async function handleSignOut() {
     await signOut();
@@ -109,7 +126,13 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
               <div className="sidebar__user-info">
                 <span className="sidebar__user-name">{profile?.nombre_completo}</span>
                 <span className={`sidebar__user-role sidebar__user-role--${profile?.rol}`}>
-                  {profile?.rol === 'admin' ? 'Administrador' : 'Vendedor'}
+                  {isSuperAdmin
+                    ? 'SuperAdmin'
+                    : profile?.rol === 'admin'
+                      ? 'Administrador'
+                      : profile?.rol === 'encargado'
+                        ? 'Encargado'
+                        : 'Vendedor'}
                 </span>
               </div>
             </div>

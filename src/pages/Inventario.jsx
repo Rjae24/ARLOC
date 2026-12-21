@@ -19,7 +19,8 @@ import ModalProductoForm from '../components/inventario/ModalProductoForm';
 import ModalDesincorporarEmpaque from '../components/inventario/ModalDesincorporarEmpaque';
 
 export default function Inventario() {
-  const { profile } = useAuth();
+  const { profile, plan, isReadOnly } = useAuth();
+  const maxProductos = plan?.max_productos ?? null;
   const [productos, setProductos] = useState([]);
   const [categorias, setCategorias] = useState([]);
   const [tasaActual, setTasaActual] = useState(null);
@@ -90,14 +91,18 @@ export default function Inventario() {
         const stockAnterior = Number(editando.stock || 0);
         const stockNuevo = Number(payload.stock || 0);
         if (stockNuevo !== stockAnterior) {
+          const motivo = source.motivo_ajuste || 'Ajuste manual en Inventario';
+          const nota = source.nota_ajuste || '';
+          const ref = nota ? `${motivo} — ${nota}` : motivo;
           await registrarMovimientoInventario({
             productoId: editando.id,
-            tipo: 'ajuste',
+            tipo: 'ajuste_manual',
             cantidad: parseFloat((stockNuevo - stockAnterior).toFixed(3)),
             stockAnterior,
             stockNuevo,
-            referencia: 'Ajuste manual en Inventario',
+            referencia: ref,
             usuarioId: profile?.id || null,
+            detalles: { motivo, nota },
           });
         }
         toast.success('Producto actualizado correctamente');
@@ -247,7 +252,11 @@ export default function Inventario() {
       <div className="page__header">
         <div>
           <h1 className="page__title">Inventario de Productos</h1>
-          <p className="page__subtitle">{productos.length} productos registrados</p>
+          <p className="page__subtitle">
+            {maxProductos !== null
+              ? `${productos.length} / ${maxProductos} productos registrados (Plan ${plan?.nombre})`
+              : `${productos.length} productos registrados`}
+          </p>
         </div>
         <div className="page__actions">
           <button className="btn btn--secondary" onClick={handleExportarExcel} title="Descargar lista de precios y stock actual en Excel">
@@ -259,10 +268,15 @@ export default function Inventario() {
           <button className="btn btn--secondary" onClick={() => abrirModalEtiquetas(null)}>
             <HiOutlineTag /> Imprimir Etiquetas
           </button>
-          <button className="btn btn--secondary" onClick={() => { setCatEditando(null); setCatForm({ nombre: '', descripcion: '' }); setShowCatModal(true); }}>
+          <button className="btn btn--secondary" disabled={isReadOnly} onClick={() => { setCatEditando(null); setCatForm({ nombre: '', descripcion: '' }); setShowCatModal(true); }}>
             <HiOutlinePlus /> Categorías
           </button>
-          <button className="btn btn--primary" onClick={() => { setEditando(null); resetForm(); setShowModal(true); }}>
+          <button
+            className="btn btn--primary"
+            disabled={isReadOnly || (maxProductos !== null && productos.length >= maxProductos)}
+            title={maxProductos !== null && productos.length >= maxProductos ? `Límite de ${maxProductos} productos alcanzado` : undefined}
+            onClick={() => { setEditando(null); resetForm(); setShowModal(true); }}
+          >
             <HiOutlinePlus /> Nuevo Producto
           </button>
         </div>

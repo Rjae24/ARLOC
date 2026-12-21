@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../contexts/AuthContext';
 import { getEmpresaConfig, saveEmpresaConfig, DEFAULT_EMPRESA } from '../utils/constants';
 import { useTheme } from '../contexts/ThemeContext';
 import toast from 'react-hot-toast';
@@ -18,21 +19,24 @@ import {
 
 export default function Configuracion() {
   const { theme, setTheme } = useTheme();
+  const { empresa } = useAuth();
   const [config, setConfig] = useState(() => getEmpresaConfig());
   const [_loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     loadConfig();
-  }, []);
+  }, [empresa?.id]);
 
   async function loadConfig() {
     try {
       setLoading(true);
+      if (!empresa?.id) return;
       const { data, error } = await supabase
         .from('configuracion_empresa')
         .select('*')
-        .eq('id', 'default')
+        .eq('empresa_id', empresa.id)
+        .limit(1)
         .maybeSingle();
 
       if (data && !error) {
@@ -78,11 +82,19 @@ export default function Configuracion() {
       saveEmpresaConfig(payload);
       setConfig(payload);
 
-      // Guardar en Supabase para persistencia global
+      // Guardar en Supabase para persistencia multi-tenant
+      const { data: existing } = await supabase
+        .from('configuracion_empresa')
+        .select('id')
+        .eq('empresa_id', empresa.id)
+        .limit(1)
+        .maybeSingle();
+
       const { error } = await supabase
         .from('configuracion_empresa')
         .upsert({
-          id: 'default',
+          id: existing?.id || empresa.id,
+          empresa_id: empresa.id,
           ...payload,
           updated_at: new Date().toISOString(),
         });
@@ -105,10 +117,18 @@ export default function Configuracion() {
       saveEmpresaConfig(DEFAULT_EMPRESA);
       setConfig(DEFAULT_EMPRESA);
 
+      const { data: existing } = await supabase
+        .from('configuracion_empresa')
+        .select('id')
+        .eq('empresa_id', empresa.id)
+        .limit(1)
+        .maybeSingle();
+
       const { error } = await supabase
         .from('configuracion_empresa')
         .upsert({
-          id: 'default',
+          id: existing?.id || empresa.id,
+          empresa_id: empresa.id,
           ...DEFAULT_EMPRESA,
           updated_at: new Date().toISOString(),
         });

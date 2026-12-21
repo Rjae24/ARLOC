@@ -13,7 +13,8 @@ import {
 } from 'react-icons/hi2';
 
 export default function Usuarios() {
-  const { createUser, user } = useAuth();
+  const { createUser, user, plan, isReadOnly } = useAuth();
+  const maxUsuarios = plan?.max_usuarios ?? 3;
   const [usuarios, setUsuarios] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
@@ -48,17 +49,11 @@ export default function Usuarios() {
 
     setCreando(true);
     try {
-      const created = await createUser(form.email, form.password, form.nombre_completo, form.rol);
-      const newUserId = created?.user?.id || created?.id;
-      // Por seguridad, handle_new_user crea todo signup como 'vendedor'. Si el admin creó otro admin, lo promueve explícitamente:
-      if (form.rol === 'admin' && newUserId) {
-        await new Promise((r) => setTimeout(r, 600));
-        await supabase.from('usuarios').update({ rol: 'admin' }).eq('id', newUserId);
-      }
+      await createUser(form.email, form.password, form.nombre_completo, form.rol);
       toast.success('Usuario creado correctamente');
       setShowModal(false);
       setForm({ email: '', password: '', nombre_completo: '', rol: 'vendedor' });
-      setTimeout(loadUsuarios, 1000);
+      await loadUsuarios();
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -140,6 +135,9 @@ export default function Usuarios() {
     }
   }
 
+  const activosCount = usuarios.filter((u) => u.activo).length;
+  const limiteAlcanzado = activosCount >= maxUsuarios;
+
   if (loading) return <div className="page-loading"><div className="loading-spinner" /><p>Cargando usuarios...</p></div>;
 
   return (
@@ -147,9 +145,17 @@ export default function Usuarios() {
       <div className="page__header">
         <div>
           <h1 className="page__title">Gestión de Usuarios</h1>
-          <p className="page__subtitle">{usuarios.length} usuario(s) registrado(s)</p>
+          <p className="page__subtitle">
+            {activosCount} / {maxUsuarios} usuario(s) activo(s) en tu plan {plan?.nombre || ''}
+          </p>
         </div>
-        <button className="btn btn--primary" onClick={() => setShowModal(true)}>
+        <button
+          className="btn btn--primary"
+          disabled={isReadOnly || limiteAlcanzado}
+          title={limiteAlcanzado ? `Límite de ${maxUsuarios} usuarios alcanzado` : undefined}
+          onClick={() => setShowModal(true)}
+          style={{ minHeight: '44px' }}
+        >
           <HiOutlineUserPlus /> Nuevo Usuario
         </button>
       </div>
@@ -173,8 +179,8 @@ export default function Usuarios() {
                   <td><strong>{u.nombre_completo}</strong></td>
                   <td style={{ color: '#A3A3A3' }}>{u.email}</td>
                   <td>
-                    <span className={`badge badge--${u.rol === 'admin' ? 'primary' : 'info'}`}>
-                      {u.rol === 'admin' ? 'Admin' : 'Vendedor'}
+                    <span className={`badge badge--${u.rol === 'admin' ? 'primary' : u.rol === 'encargado' ? 'warning' : 'info'}`}>
+                      {u.rol === 'admin' ? 'Admin' : u.rol === 'encargado' ? 'Encargado' : 'Vendedor'}
                     </span>
                   </td>
                   <td>
@@ -247,9 +253,9 @@ export default function Usuarios() {
               </div>
               <div className="form-group">
                 <label>Rol</label>
-                <select value={form.rol} onChange={e => setForm({...form, rol: e.target.value})}>
+                <select value={form.rol} onChange={e => setForm({...form, rol: e.target.value})} style={{ minHeight: '44px', fontSize: '16px' }}>
                   <option value="vendedor">Vendedor</option>
-                  <option value="admin">Administrador</option>
+                  <option value="encargado">Encargado</option>
                 </select>
               </div>
               <button type="submit" className="btn btn--primary btn--full" disabled={creando}>

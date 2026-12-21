@@ -323,12 +323,15 @@ export async function procesarEmisionFacturaPOS({
     }
   }
 
-  // 5. Contabilización automática en tiempo real
-  contabilizarVentaEnTiempoReal({
-    factura: { ...factura, cliente: clienteSeleccionado || null },
-    metodosPago: metodosStorage,
-    tasa: Number(tasaHoy?.tasa_usd_bs) || 1,
-  }).catch((err) => console.error('Error en contabilización automática POS:', err));
+  // 5. Contabilización automática en tiempo real (desactivada mientras el módulo Contabilidad esté oculto)
+  const contabilidadActiva = false;
+  if (contabilidadActiva) {
+    contabilizarVentaEnTiempoReal({
+      factura: { ...factura, cliente: clienteSeleccionado || null },
+      metodosPago: metodosStorage,
+      tasa: Number(tasaHoy?.tasa_usd_bs) || 1,
+    }).catch((err) => console.error('Error en contabilización automática POS:', err));
+  }
 
   return {
     factura,

@@ -9,6 +9,7 @@ import ResumenKPIs from '../components/dashboard/ResumenKPIs';
 import CalendarioVentasMes from '../components/dashboard/CalendarioVentasMes';
 import ModalAlertasStock from '../components/dashboard/ModalAlertasStock';
 import ResumenChartsSection, { TopProductosChart } from '../components/dashboard/ResumenChartsSection';
+import VendedorDashboard from '../components/dashboard/VendedorDashboard';
 import {
   HiOutlineExclamationTriangle,
   HiOutlineArrowPath,
@@ -18,7 +19,8 @@ import {
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { profile, isAdmin } = useAuth();
+  const { profile, canManageBusiness } = useAuth();
+  const isAdmin = canManageBusiness;
   const [stats, setStats] = useState({
     ventasHoy: 0,
     ventasSemana: 0,
@@ -48,26 +50,40 @@ export default function Dashboard() {
       const vendedorId = !isAdmin ? profile?.id : null;
 
       let qHoy = supabase.from('facturas').select('total_usd').gte('fecha_emision', hoyInicio).eq('estado', 'emitida');
-      let qSemana = supabase.from('facturas').select('total_usd').gte('fecha_emision', semanaInicio).eq('estado', 'emitida');
-      let qMes = supabase.from('facturas').select('id, numero_factura, total_usd, total_bs, fecha_emision, vendedor_id').gte('fecha_emision', mesInicio).eq('estado', 'emitida');
-      let qDiarias = supabase.from('facturas').select('total_usd, fecha_emision').gte('fecha_emision', hace30Dias).eq('estado', 'emitida').order('fecha_emision');
       const qTasa = supabase.from('tasas_cambio').select('*').order('fecha_registro', { ascending: false }).limit(1).maybeSingle();
-      const qProds = isAdmin ? supabase.from('productos').select('id, nombre, sku, stock, stock_minimo, precio_usd').eq('activo', true) : Promise.resolve({ data: [] });
-      const qVendedores = isAdmin ? supabase.from('usuarios').select('id, nombre_completo').eq('rol', 'vendedor').eq('activo', true) : Promise.resolve({ data: [] });
-      let qDetalles = supabase
+
+      if (!isAdmin) {
+        if (vendedorId) qHoy = qHoy.eq('vendedor_id', vendedorId);
+        const [{ data: ventasHoyData }, { data: tasaData }] = await Promise.all([qHoy, qTasa]);
+        const sumTotal = (arr) => (arr || []).reduce((sum, f) => sum + (parseFloat(f.total_usd) || 0), 0);
+        setStats({
+          ventasHoy: sumTotal(ventasHoyData),
+          ventasSemana: 0,
+          ventasMes: 0,
+          facturasHoy: ventasHoyData?.length || 0,
+          facturasSemana: 0,
+          facturasMes: 0,
+          tasaActual: tasaData,
+          productosStockBajo: [],
+        });
+        setFacturasMes([]);
+        setVentasDiarias([]);
+        setTopProductos([]);
+        setVendedoresStats([]);
+        return;
+      }
+
+      const qSemana = supabase.from('facturas').select('total_usd').gte('fecha_emision', semanaInicio).eq('estado', 'emitida');
+      const qMes = supabase.from('facturas').select('id, numero_factura, total_usd, total_bs, fecha_emision, vendedor_id').gte('fecha_emision', mesInicio).eq('estado', 'emitida');
+      const qDiarias = supabase.from('facturas').select('total_usd, fecha_emision').gte('fecha_emision', hace30Dias).eq('estado', 'emitida').order('fecha_emision');
+      const qProds = supabase.from('productos').select('id, nombre, sku, stock, stock_minimo, precio_usd').eq('activo', true);
+      const qVendedores = supabase.from('usuarios').select('id, nombre_completo').eq('rol', 'vendedor').eq('activo', true);
+      const qDetalles = supabase
         .from('detalles_factura')
         .select('producto_nombre, cantidad, facturas!inner(estado, fecha_emision, vendedor_id)')
         .eq('facturas.estado', 'emitida')
         .gte('facturas.fecha_emision', hace30Dias)
         .limit(500);
-
-      if (vendedorId) {
-        qHoy = qHoy.eq('vendedor_id', vendedorId);
-        qSemana = qSemana.eq('vendedor_id', vendedorId);
-        qMes = qMes.eq('vendedor_id', vendedorId);
-        qDiarias = qDiarias.eq('vendedor_id', vendedorId);
-        qDetalles = qDetalles.eq('facturas.vendedor_id', vendedorId);
-      }
 
       const [
         { data: ventasHoyData },
@@ -184,6 +200,18 @@ export default function Dashboard() {
   }
 
   const tasaValor = Number(stats.tasaActual?.tasa_usd_bs || 0);
+
+  if (!isAdmin) {
+    return (
+      <VendedorDashboard
+        profile={profile}
+        stats={stats}
+        tasaValor={tasaValor}
+        onRefresh={fetchStats}
+      />
+    );
+  }
+
   const agotadosCount = stats.productosStockBajo.filter((p) => Number(p.stock) <= 0).length;
   const bajosCount = stats.productosStockBajo.length - agotadosCount;
 

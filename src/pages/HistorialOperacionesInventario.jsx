@@ -45,6 +45,8 @@ export default function HistorialOperacionesInventario() {
         return <span className="badge badge--danger" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>🛒 Salida por Venta</span>;
       case 'compra':
         return <span className="badge badge--success" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>📥 Entrada por Compra</span>;
+      case 'ajuste_manual':
+        return <span className="badge badge--info" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>✏️ Ajuste Manual</span>;
       default:
         return <span className="badge badge--ghost">Ajuste</span>;
     }
@@ -91,6 +93,7 @@ export default function HistorialOperacionesInventario() {
           <option value="apertura_empaque">📦 Aperturas de Empaque</option>
           <option value="venta">🛒 Salidas por Venta</option>
           <option value="compra">📥 Entradas por Compra</option>
+          <option value="ajuste_manual">✏️ Ajustes Manuales</option>
           <option value="ajuste">⚙️ Ajustes / Anulaciones / Stock Inicial</option>
         </select>
       </div>
@@ -143,6 +146,12 @@ export default function HistorialOperacionesInventario() {
                     </td>
                     <td>
                       <div style={{ fontSize: '0.85rem' }}>{m.referencia}</div>
+                      {m.detalles?.motivo && (
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                          Motivo: {m.detalles.motivo}
+                          {m.detalles?.nota ? ` (${m.detalles.nota})` : ''}
+                        </div>
+                      )}
                       {m.usuarios?.nombre_completo && (
                         <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                           Por: {m.usuarios.nombre_completo}
