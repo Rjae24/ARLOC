@@ -246,8 +246,8 @@ export default function PlanCuentas() {
               value={filterTipo}
               onChange={(e) => setFilterTipo(e.target.value)}
               style={{
-                padding: '0.6rem 1rem',
-                background: 'var(--bg-input)',
+                padding: '0.6rem 2.25rem 0.6rem 1rem',
+                backgroundColor: 'var(--bg-input)',
                 border: '1px solid var(--border)',
                 borderRadius: '8px',
                 color: 'var(--text-primary)',

@@ -202,7 +202,7 @@ export default function LibroDiario() {
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <HiOutlineFunnel style={{ color: 'var(--text-muted)' }} />
-            <select value={filterModulo} onChange={(e) => setFilterModulo(e.target.value)} style={{ padding: '0.6rem 1rem', background: 'var(--bg-input)', border: '1px solid var(--border)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.9rem' }}>
+            <select value={filterModulo} onChange={(e) => setFilterModulo(e.target.value)} style={{ padding: '0.6rem 2.25rem 0.6rem 1rem', backgroundColor: 'var(--bg-input)', border: '1px solid var(--border)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.9rem' }}>
               <option value="todos">Todos los módulos</option>
               {MODULOS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
             </select>
@@ -343,7 +343,7 @@ export default function LibroDiario() {
                         value={linea.cuenta_id}
                         onChange={(e) => updateLinea(idx, 'cuenta_id', e.target.value)}
                         required
-                        style={{ flex: 2, minWidth: '200px', padding: '0.5rem', background: 'var(--bg-input)', border: '1px solid var(--border)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.85rem' }}
+                        style={{ flex: 2, minWidth: '200px', padding: '0.5rem 2.25rem 0.5rem 0.65rem', backgroundColor: 'var(--bg-input)', border: '1px solid var(--border)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.85rem' }}
                       >
                         <option value="">Seleccionar cuenta...</option>
                         {cuentas.map((c) => (

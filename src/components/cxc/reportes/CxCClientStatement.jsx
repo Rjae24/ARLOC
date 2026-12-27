@@ -80,7 +80,7 @@ export default function CxCClientStatement({ cuentas = [], tasaValor = 0 }) {
             <select
               value={clienteSeleccionado?.id || ''}
               onChange={(e) => setSelectedClienteId(e.target.value)}
-              style={{ width: '100%', padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border)' }}
+              style={{ width: '100%', padding: '0.5rem 2.25rem 0.5rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border)' }}
             >
               {listaClientes.map((cl) => (
                 <option key={cl.id} value={cl.id}>

@@ -88,10 +88,10 @@ export default function ReporteVentasDetalladas({ ventas = [] }) {
             value={filtroMetodo}
             onChange={e => { setFiltroMetodo(e.target.value); setCurrentPage(1); }}
             style={{
-              padding: '0.35rem 0.65rem',
+              padding: '0.35rem 2.25rem 0.35rem 0.65rem',
               borderRadius: '6px',
               border: '1px solid var(--border)',
-              background: 'var(--bg-input)',
+              backgroundColor: 'var(--bg-input)',
               color: 'var(--text-primary)',
               fontSize: '0.82rem',
               minHeight: '44px',

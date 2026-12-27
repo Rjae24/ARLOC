@@ -61,7 +61,7 @@ export default function CxCPaymentsReport({ abonosHistorico = [], tasaValor: _ta
             <select
               value={metodoFiltro}
               onChange={(e) => setMetodoFiltro(e.target.value)}
-              style={{ padding: '0.45rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border)' }}
+              style={{ padding: '0.45rem 2.25rem 0.45rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border)' }}
             >
               <option value="todos">Todos los Métodos ({abonosHistorico.length})</option>
               {metodosDisponibles.map((m) => (

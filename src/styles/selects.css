@@ -2,30 +2,69 @@
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
 
 [data-theme="light"] {
   color-scheme: light;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
 
-select {
-  appearance: none;
-  -webkit-appearance: none;
+/*
+ * Incluye los selectores de mayor especificidad de index.css y usa propiedades
+ * longhand (`background-color`, `background-image`, etc.) para evitar que
+ * `background:` shorthand reinicie `background-repeat` / `position` / `size`
+ * y genere un patrón repetido de chevrons o superposición con el texto.
+ */
+select:not([multiple]):not([size]),
+.form-group select:not([multiple]):not([size]),
+.filters-bar select:not([multiple]):not([size]),
+.pos-payment-method select:not([multiple]):not([size]) {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
   background-color: var(--bg-input);
+  background-image: var(--select-chevron) !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.65rem center !important;
+  background-size: 15px 15px !important;
   color: var(--text-primary);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 0.45rem 2.1rem 0.45rem 0.75rem;
-  font-size: 0.875rem;
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+  padding-left: 0.75rem;
+  padding-right: 2.25rem !important;
+  font-size: 16px;
   font-family: inherit;
-  min-height: 40px;
+  min-height: 44px;
   line-height: 1.3;
   cursor: pointer;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.6rem center;
-  background-size: 15px 15px;
+}
+
+@media (min-width: 768px) {
+  select:not([multiple]):not([size]),
+  .form-group select:not([multiple]):not([size]),
+  .filters-bar select:not([multiple]):not([size]),
+  .pos-payment-method select:not([multiple]):not([size]) {
+    min-height: 40px;
+    font-size: 0.875rem;
+  }
+}
+
+/* Ocultar indicadores nativos residuales (Edge/IE legacy y customizable select) */
+select::-ms-expand {
+  display: none;
+}
+
+select:not([multiple]):not([size])::picker-icon {
+  display: none;
+}
+
+/* Modales siempre oscuros aunque la app esté en tema claro */
+select.select-dark {
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
 
 select:hover:not(:disabled) {
@@ -53,8 +92,9 @@ select option:checked {
   color: #0b1410;
 }
 
-[data-theme="light"] select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+[data-theme="light"] select option:checked {
+  background-color: var(--primary);
+  color: #ffffff;
 }
 
 input[type="date"] {

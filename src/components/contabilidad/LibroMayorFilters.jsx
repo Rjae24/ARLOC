@@ -34,8 +34,8 @@ export default function LibroMayorFilters({
           style={{
             width: '100%',
             minHeight: '44px',
-            padding: '0.65rem 0.85rem',
-            background: 'var(--bg-input)',
+            padding: '0.65rem 2.25rem 0.65rem 0.85rem',
+            backgroundColor: 'var(--bg-input)',
             border: '1px solid var(--border)',
             borderRadius: '8px',
             color: 'var(--text-primary)',

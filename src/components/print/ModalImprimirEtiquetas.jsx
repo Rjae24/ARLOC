@@ -204,13 +204,14 @@ export default function ModalImprimirEtiquetas({ productos = [], productoInicial
                   Tamaño de Etiqueta:
                 </label>
                 <select
+                  className="select-dark"
                   value={medidaSeleccionada}
                   onChange={(e) => setMedidaSeleccionada(e.target.value)}
                   style={{
                     width: '100%',
-                    padding: '6px 10px',
+                    padding: '6px 2.25rem 6px 10px',
                     borderRadius: '6px',
-                    background: '#13151b',
+                    backgroundColor: '#13151b',
                     border: '1px solid rgba(255,255,255,0.15)',
                     color: '#fff',
                     fontSize: '0.85rem',
@@ -227,13 +228,14 @@ export default function ModalImprimirEtiquetas({ productos = [], productoInicial
                   Modo de Impresora:
                 </label>
                 <select
+                  className="select-dark"
                   value={tipoPapel}
                   onChange={(e) => setTipoPapel(e.target.value)}
                   style={{
                     width: '100%',
-                    padding: '6px 10px',
+                    padding: '6px 2.25rem 6px 10px',
                     borderRadius: '6px',
-                    background: '#13151b',
+                    backgroundColor: '#13151b',
                     border: '1px solid rgba(255,255,255,0.15)',
                     color: '#fff',
                     fontSize: '0.85rem',

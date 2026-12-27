@@ -153,7 +153,7 @@ export default function CxCAgingReport({ cuentas = [], tasaValor = 0, config = {
             <select
               value={filtroBucket}
               onChange={(e) => setFiltroBucket(e.target.value)}
-              style={{ minWidth: '180px', padding: '0.45rem 0.65rem', borderRadius: '6px', border: '1px solid var(--border)' }}
+              style={{ minWidth: '180px', padding: '0.45rem 2.25rem 0.45rem 0.65rem', borderRadius: '6px', border: '1px solid var(--border)' }}
             >
               <option value="todos">Todos los Rangos ({pendientes.length})</option>
               {buckets.map((b) => {
